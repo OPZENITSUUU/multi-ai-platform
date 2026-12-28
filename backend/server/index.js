@@ -864,23 +864,44 @@ app.get('/api/admin/audit', authRequired, requireRole('admin'), (req, res) => {
   res.json({ logs: q.all('SELECT * FROM audit_logs ORDER BY id DESC LIMIT ? OFFSET ?', limit, offset) });
 });
 
+// ---------- Release workflow (read-only) ----------
+const WORKFLOW_FILE = path.join(ROOT, '..', '.github', 'workflows', 'android-release.yml');
+app.get('/api/release/workflow', (req, res) => {
+  if (!fs.existsSync(WORKFLOW_FILE)) {
+    return res.status(404).json({ error: 'Android release workflow file not found.' });
+  }
+  const content = fs.readFileSync(WORKFLOW_FILE, 'utf8');
+  if (req.query.download === '1') {
+    res.setHeader('Content-Type', 'application/x-yaml; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="android-release.yml"');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.send(content);
+  }
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({ filename: '.github/workflows/android-release.yml', content });
+});
+
 // ---------- Static frontend ----------
 app.use(express.static(PUBLIC_DIR, {
-  maxAge: isProd ? '1d' : 0,
+  maxAge: 0,
+  etag: true,
   setHeaders(res, filePath) {
-    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
-    else if (/\.(js|css|png|jpg|jpeg|webp|svg|woff2?)$/i.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    if (/\.(html|js|css|webmanifest)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    } else if (/\.(png|jpg|jpeg|webp|svg|woff2?)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
   }
 }));
 app.get('/sw.js', (req, res) => {
   const sw = path.join(PUBLIC_DIR, 'sw.js');
-  if (fs.existsSync(sw)) { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-cache'); return res.sendFile(sw); }
+  if (fs.existsSync(sw)) { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-cache, must-revalidate'); return res.sendFile(sw); }
   res.status(404).end();
 });
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'API route not found.' });
   const index = path.join(PUBLIC_DIR, 'index.html');
-  if (fs.existsSync(index)) return res.sendFile(index);
+  if (fs.existsSync(index)) { res.setHeader('Cache-Control', 'no-cache, must-revalidate'); return res.sendFile(index); }
   next();
 });
 

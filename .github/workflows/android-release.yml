@@ -1,8 +1,11 @@
-name: Build Android Release APKs
+name: Build & Release Android APKs
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
 
@@ -22,7 +25,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode optional release keystore
@@ -44,17 +50,36 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
 
+      - name: Generate SHA-256 checksums
+        working-directory: android-app/app/build/outputs/apk/release
+        run: |
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          {
+            echo "### Built Android APKs"
+            echo '```'
+            ls -lh *.apk
+            echo '```'
+            echo "### SHA-256 Checksums"
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: multi-ai-android-apks
           path: |
             android-app/app/build/outputs/apk/release/*.apk
+            android-app/app/build/outputs/apk/release/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Attach APKs to GitHub Release (on version tag)
+      - name: Publish GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          generate_release_notes: true
           files: |
             android-app/app/build/outputs/apk/release/*.apk
+            android-app/app/build/outputs/apk/release/SHA256SUMS.txt

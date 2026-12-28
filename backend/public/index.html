@@ -8,12 +8,12 @@
 <meta property="og:title" content="Multi-AI Platform">
 <meta property="og:description" content="Connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
 <title>Multi-AI Platform</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest?v=5">
+<link rel="icon" href="/icon.svg?v=5" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=5">
 </head>
 <body>
 <!-- Ambient Liquid Glass Bubble Scene -->
@@ -582,7 +582,11 @@
         </div>
         <p class="hint">APKs require the Android SDK (API 35) and JDK 17 to compile, so run locally or via the included GitHub Actions workflow (<code class="mono">.github/workflows/android-release.yml</code>):</p>
         <pre class="cmd-block">cd android-app &amp;&amp; ./gradlew assembleRelease</pre>
-        <p class="hint" style="margin-top:8px">Outputs appear in <code class="mono">android-app/app/build/outputs/apk/release/</code> as <code class="mono">app-arm64-v8a-release.apk</code>, <code class="mono">app-armeabi-v7a-release.apk</code>, and <code class="mono">app-universal-release.apk</code>.</p>
+        <div class="row gap wrap" style="margin-top:12px">
+          <button id="copyWorkflowBtn" class="btn small primary" type="button">Copy release workflow YAML</button>
+          <button id="downloadWorkflowBtn" class="btn small soft" type="button">Download android-release.yml</button>
+        </div>
+        <p class="hint" style="margin-top:10px">Push this repo to GitHub and tag a release (e.g. <code class="mono">git tag v1.1.0 &amp;&amp; git push origin v1.1.0</code>) to automatically build &amp; attach <code class="mono">app-arm64-v8a-release.apk</code>, <code class="mono">app-armeabi-v7a-release.apk</code>, and <code class="mono">app-universal-release.apk</code> with SHA-256 checksums.</p>
       </article>
     </section>
 
@@ -670,6 +674,6 @@
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=5" defer></script>
 </body>
 </html>

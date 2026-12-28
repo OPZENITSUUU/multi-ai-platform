@@ -1,5 +1,5 @@
-const CACHE = 'multi-ai-v4-orange-glass';
-const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'multi-ai-v5-orange-liquid';
+const ASSETS = ['/', '/index.html', '/styles.css?v=5', '/app.js?v=5', '/icon.svg?v=5', '/manifest.webmanifest?v=5'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -11,7 +11,7 @@ self.addEventListener('fetch', (e) => {
   if (u.pathname.startsWith('/api/')) return;
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-store' })
       .then((r) => {
         if (r.ok) {
           const copy = r.clone();

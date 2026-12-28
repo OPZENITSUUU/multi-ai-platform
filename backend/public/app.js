@@ -1607,6 +1607,16 @@ $('#releaseForm').addEventListener('submit', async (e) => {
     loadUpdates();
   } catch (err) { toast(err.message, 'err'); }
 });
+$('#copyWorkflowBtn')?.addEventListener('click', async () => {
+  try {
+    const d = await api('/api/release/workflow');
+    await navigator.clipboard.writeText(d.content || '');
+    toast('Copied .github/workflows/android-release.yml', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+});
+$('#downloadWorkflowBtn')?.addEventListener('click', () => {
+  downloadAuthenticated('/api/release/workflow?download=1', 'android-release.yml');
+});
 
 // ---------- Settings & Admin ----------
 async function loadSettings() {
