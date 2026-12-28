@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c96442">
+<meta name="description" content="Multi-AI Platform — connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
+<title>Multi-AI Platform</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="boot" class="boot"><div class="boot-logo">◆</div><div>Loading Multi-AI Platform…</div></div>
+
+<!-- Auth -->
+<section id="authView" class="auth-wrap hidden">
+  <div class="auth-card">
+    <div class="brand"><span class="brand-mark">◆</span><div><h1>Multi-AI Platform</h1><p>Chat, code &amp; orchestrate many AIs — with automatic handoff when one runs out.</p></div></div>
+    <div class="tabs" role="tablist">
+      <button id="tabLogin" class="tab active" type="button">Sign in</button>
+      <button id="tabRegister" class="tab" type="button">Create account</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label id="nameField" class="field hidden">Name<input id="authName" type="text" placeholder="Your name" autocomplete="name"></label>
+      <label class="field">Email<input id="authEmail" type="email" required placeholder="you@example.com" autocomplete="email"></label>
+      <label class="field">Password<input id="authPassword" type="password" required minlength="10" placeholder="At least 10 characters" autocomplete="current-password"></label>
+      <div id="authError" class="error-box hidden" role="alert"></div>
+      <button id="authSubmit" class="btn primary big" type="submit">Sign in</button>
+      <p class="hint">First account becomes the admin. API keys are encrypted server-side (AES-256-GCM) and never exposed to the browser.</p>
+    </form>
+  </div>
+</section>
+
+<!-- App shell -->
+<div id="appView" class="app-shell hidden">
+  <aside id="sidebar" class="sidebar" aria-label="Primary">
+    <div class="brand small"><span class="brand-mark">◆</span><div><strong>Multi-AI</strong><span id="versionBadge" class="badge">v1.0.0</span></div></div>
+    <nav id="mainNav" class="nav">
+      <button data-view="dashboard" class="nav-item active">▦ Dashboard</button>
+      <button data-view="chat" class="nav-item">💬 Chat</button>
+      <button data-view="tasks" class="nav-item">⚡ Agent Tasks <span id="taskBadge" class="pill hidden">0 running</span></button>
+      <button data-view="workspace" class="nav-item">⌨️ Coding Workspace</button>
+      <button data-view="providers" class="nav-item">🔑 Providers &amp; Keys</button>
+      <button data-view="integrations" class="nav-item">🧩 Integrations</button>
+      <button data-view="github" class="nav-item">🐙 GitHub</button>
+      <button data-view="updates" class="nav-item">⬆️ Update Center <span id="updateBadge" class="pill hidden">update</span></button>
+      <button data-view="settings" class="nav-item">⚙️ Settings</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="user-chip"><div id="userAvatar" class="avatar">U</div><div class="user-meta"><strong id="userName">User</strong><span id="userEmail">—</span></div></div>
+      <div class="row gap">
+        <button id="themeToggle" class="btn ghost" type="button" title="Toggle theme">🌗</button>
+        <button id="logoutBtn" class="btn ghost" type="button">Sign out</button>
+      </div>
+    </div>
+  </aside>
+  <div id="sidebarScrim" class="scrim hidden"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="menuBtn" class="btn ghost only-mobile" type="button" aria-label="Open menu">☰</button>
+      <div><h2 id="viewTitle">Dashboard</h2><p id="viewSub" class="muted">Your multi-AI command center</p></div>
+      <div class="topbar-actions">
+        <button id="quickTaskBtn" class="btn primary" type="button">⚡ New agent task</button>
+      </div>
+    </header>
+
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view">
+      <div id="dashStats" class="stats-grid"></div>
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-head"><h3>Task Monitor</h3><button class="btn small" data-goto="tasks" type="button">Open tasks</button></header>
+          <div id="dashTasks"><div class="skeleton h-16"></div></div>
+        </article>
+        <article class="card">
+          <header class="card-head"><h3>Provider health</h3><button class="btn small" data-goto="providers" type="button">Manage keys</button></header>
+          <div id="dashProviders"><div class="skeleton h-16"></div></div>
+        </article>
+      </div>
+      <article class="card">
+        <header class="card-head"><h3>How automatic handoff works</h3></header>
+        <ol class="steps-explain">
+          <li><strong>Assign</strong> a task to any connected AI (Claude, GPT, Gemini, DeepSeek…).</li>
+          <li>The agent works in <strong>checkpoints</strong> — every step, file change and decision is saved in the database.</li>
+          <li>If it hits a <strong>context limit, quota, billing error or outage</strong>, the platform detects it, writes a structured handoff report, and picks the next provider by your priority.</li>
+          <li>The next AI receives the objective, completed work, changed files and next steps — and <strong>continues from the checkpoint</strong>. No manual restart, no repeated work.</li>
+        </ol>
+        <div class="row gap wrap"><button class="btn primary" data-goto="tasks" type="button">Start a handoff-capable task</button><button class="btn" data-goto="providers" type="button">Connect your AI keys</button></div>
+      </article>
+    </section>
+
+    <!-- Chat -->
+    <section id="view-chat" class="view hidden">
+      <div class="chat-layout">
+        <aside class="card chat-list">
+          <header class="card-head"><h3>Conversations</h3><button id="newConvBtn" class="btn small primary" type="button">+ New</button></header>
+          <input id="convSearch" class="input" type="search" placeholder="Search chats…" aria-label="Search conversations">
+          <div id="convList" class="conv-list"><div class="skeleton h-12"></div></div>
+        </aside>
+        <article class="card chat-main">
+          <header class="chat-head">
+            <div class="grow">
+              <select id="chatAccount" class="input" aria-label="Provider account"></select>
+              <select id="chatModel" class="input" aria-label="Model"></select>
+            </div>
+            <button id="chatBranchBtn" class="btn small" type="button">⑂ Branch</button>
+            <a id="chatExportBtn" class="btn small" href="#" download>⬇ Export</a>
+            <button id="chatDeleteBtn" class="btn small danger" type="button">Delete</button>
+          </header>
+          <div id="chatMessages" class="messages" aria-live="polite">
+            <div class="empty-state"><div class="empty-icon">💬</div><h3>Start a conversation</h3><p>Pick a provider and model above, then type below. If that provider fails, chat automatically fails over to your next connected account.</p></div>
+          </div>
+          <div id="chatError" class="error-box hidden" role="alert"></div>
+          <form id="chatForm" class="chat-form">
+            <div class="row gap grow">
+              <input id="chatTemp" class="input narrow" type="number" min="0" max="2" step="0.1" value="0.7" aria-label="Temperature" title="Temperature">
+              <input id="chatMaxTokens" class="input narrow" type="number" min="256" max="32000" step="256" value="4096" aria-label="Max tokens" title="Max output tokens">
+            </div>
+            <label class="btn file-btn" title="Attach a text file">📎<input id="chatFile" type="file" accept=".txt,.md,.js,.ts,.py,.json,.csv,.log" class="hidden"></label>
+            <input id="chatInput" class="input grow" type="text" placeholder="Message your AI…  (Enter to send)" autocomplete="off" aria-label="Message">
+            <button id="chatSendBtn" class="btn primary" type="submit">Send</button>
+          </form>
+          <p class="hint" id="chatAttachHint"></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tasks -->
+    <section id="view-tasks" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>New orchestrated task</h3><span class="muted">Planner → coding → testing agents, with automatic cross-provider handoff</span></header>
+        <form id="taskForm" class="form-grid">
+          <label class="field span2">Task title / objective<input id="taskTitle" class="input" required placeholder="e.g. Build a REST API for notes with auth and tests"></label>
+          <label class="field span2">Instructions<textarea id="taskInstructions" class="input" rows="3" placeholder="Constraints, tech stack, acceptance criteria…"></textarea></label>
+          <label class="field">Project (optional)<select id="taskProject" class="input"><option value="">— No project (files in task only) —</option></select></label>
+          <label class="field">Preferred provider<select id="taskProvider" class="input"><option value="">Auto (by priority)</option></select></label>
+          <label class="field">Max cost (USD)<input id="taskMaxCost" class="input" type="number" min="0.1" step="0.1" value="5"></label>
+          <label class="field">Max tokens<input id="taskMaxTokens" class="input" type="number" min="10000" step="10000" value="200000"></label>
+          <label class="field">Max handoffs<input id="taskMaxHandoffs" class="input" type="number" min="0" max="50" value="10"></label>
+          <label class="check"><input id="taskFailover" type="checkbox" checked> Automatic failover / handoff</label>
+          <div class="row gap span2"><button class="btn primary" type="submit">⚡ Create &amp; run task</button><span class="hint">The task never silently exceeds your budget. If no provider is eligible it pauses safely with an explanation.</span></div>
+        </form>
+      </article>
+      <div id="taskList" class="task-list"><div class="skeleton h-24"></div></div>
+      <article class="card hidden" id="taskDetailCard">
+        <header class="card-head"><h3 id="taskDetailTitle">Task detail</h3><div class="row gap"><button id="taskResumeBtn" class="btn small primary" type="button">▶ Resume / Run</button><button id="taskCancelBtn" class="btn small danger" type="button">■ Cancel</button><button id="taskCloseDetail" class="btn small ghost" type="button">✕</button></div></header>
+        <div id="taskDetail"></div>
+      </article>
+    </section>
+
+    <!-- Workspace -->
+    <section id="view-workspace" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>Coding workspace</h3>
+          <div class="row gap wrap">
+            <select id="wsProject" class="input" aria-label="Project"></select>
+            <button id="wsNewProjectBtn" class="btn small" type="button">+ Project</button>
+            <button id="wsNewFileBtn" class="btn small" type="button">+ File</button>
+            <button id="wsSaveBtn" class="btn small primary" type="button">Save file</button>
+            <button id="wsCheckBtn" class="btn small" type="button">Static check</button>
+            <a id="wsDownloadBtn" class="btn small" href="#" download>⬇ Download project</a>
+          </div>
+        </header>
+        <div class="ws-layout">
+          <aside class="ws-files"><div id="wsFileList"><p class="muted pad">No project selected.</p></div></aside>
+          <div class="ws-editor">
+            <div class="row gap"><input id="wsFilePath" class="input grow mono" placeholder="path/to/file.js" aria-label="File path"><button id="wsDeleteFileBtn" class="btn small danger" type="button">Delete</button></div>
+            <textarea id="wsEditor" class="code-editor mono" spellcheck="false" placeholder="// Select or create a file, then edit here. Agent tasks write files here too — hand off between AIs without losing code."></textarea>
+            <div id="wsCheckOut" class="check-out"></div>
+          </div>
+        </div>
+        <p class="hint">Safety: untrusted code is <strong>never executed</strong> on this server. “Static check” runs safe lint-style checks only. Run builds/tests in your own sandbox or GitHub Actions.</p>
+      </article>
+    </section>
+
+    <!-- Providers -->
+    <section id="view-providers" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>Connected AI accounts</h3><span class="muted">Keys are encrypted with AES-256-GCM on the server and masked here. Multiple accounts per provider are supported.</span></header>
+        <div id="providerList"><div class="skeleton h-16"></div></div>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>➕ Add third-party API key</h3><span class="muted">Apni pasand ka naam do, provider chuno, key paste karo — key server par encrypted save hogi, naam har jagah (chat, tasks) dikhega.</span></header>
+        <form id="providerForm" class="form-grid">
+          <label class="field span2">🏷️ Key ka naam (Name) — *<input id="provLabel" class="input" required maxlength="100" placeholder="e.g. Mera OpenAI, Office Claude, Backup Groq…" autocomplete="off"><span class="hint">Ye naam is key ki pehchan hai. Baad me kabhi bhi rename kar sakte ho. Naam na do to provider ka naam auto-use hoga.</span></label>
+          <label class="field">Provider (third-party service)<select id="provType" class="input"></select></label>
+          <label class="field">Priority (lower = pehle try hoga)<input id="provPriority" class="input" type="number" value="10"></label>
+          <label class="field span2">🔑 API key<input id="provKey" class="input" type="password" placeholder="sk-… paste karo (browser me kabhi save nahi hoti)" autocomplete="off"><span class="hint" id="provKeyHint"></span></label>
+          <label class="field">Default model (optional)<input id="provModel" class="input mono" placeholder="Leave blank for provider default"></label>
+          <label class="field">Base URL (custom / override)<input id="provBaseUrl" class="input mono" placeholder="https://api.example.com/v1"></label>
+          <label class="check"><input id="provEnabled" type="checkbox" checked> Enabled (abhi use ke liye on rakho)</label>
+          <label class="check"><input id="provTestAfterAdd" type="checkbox" checked> Add karte hi connection test karo</label>
+          <div class="row gap span2"><button class="btn primary" type="submit">➕ Add API key</button><button id="provTestDraftBtn" class="btn" type="button">Save karke test karo</button></div>
+          <p id="providerFormError" class="error-box hidden span2" role="alert"></p>
+          <p id="providerFormOk" class="span2" style="color:var(--ok);font-weight:600"></p>
+        </form>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>Usage &amp; cost</h3><button id="refreshUsageBtn" class="btn small" type="button">Refresh</button></header>
+        <div id="usageBox"><div class="skeleton h-12"></div></div>
+      </article>
+    </section>
+
+    <!-- Integrations -->
+    <section id="view-integrations" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>Integrations marketplace</h3><span class="muted">GitHub is fully implemented. Others store encrypted tokens and verify honestly — nothing shows “connected” without a live API check.</span></header>
+        <input id="connectorSearch" class="input" type="search" placeholder="Search integrations…" aria-label="Search integrations">
+        <div id="connectorGrid" class="connector-grid"><div class="skeleton h-24"></div></div>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>Connect a service</h3></header>
+        <form id="connectorForm" class="form-grid">
+          <label class="field">Service<select id="connService" class="input"></select></label>
+          <label class="field">Label<input id="connLabel" class="input" placeholder="e.g. Personal GitHub"></label>
+          <label class="field span2">Access token<input id="connToken" class="input" type="password" placeholder="Paste token (never your password)" autocomplete="off"><span class="hint" id="connHint"></span></label>
+          <label class="field">Access mode<select id="connMode" class="input"><option value="read-write">Read + write</option><option value="read-only">Read-only</option></select></label>
+          <label class="field">Scopes (optional)<input id="connScopes" class="input mono" placeholder="repo, workflow, read:user"></label>
+          <div class="span2"><button class="btn primary" type="submit">Connect securely</button></div>
+        </form>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>Your connections</h3></header>
+        <div id="connectorList"><div class="skeleton h-16"></div></div>
+      </article>
+    </section>
+
+    <!-- GitHub -->
+    <section id="view-github" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>GitHub workspace</h3><span class="muted">Requires a GitHub connector (Integrations). Pushes need read-write mode + explicit approval and never target main/master directly.</span></header>
+        <div class="row gap wrap">
+          <select id="ghRepo" class="input grow" aria-label="Repository"><option value="">Load repositories…</option></select>
+          <button id="ghLoadBtn" class="btn" type="button">⟳ Load repos</button>
+          <button id="ghTreeBtn" class="btn" type="button">🌲 Tree</button>
+          <button id="ghIssuesBtn" class="btn" type="button">Issues</button>
+          <button id="ghCommitsBtn" class="btn" type="button">Commits</button>
+          <button id="ghActionsBtn" class="btn" type="button">Actions / CI</button>
+        </div>
+        <div id="ghOut" class="gh-out"><p class="muted pad">Select a repository to inspect files, issues, commits and CI runs.</p></div>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>Push project files &amp; open PR</h3></header>
+        <form id="ghPushForm" class="form-grid">
+          <label class="field">Project<select id="ghProject" class="input"></select></label>
+          <label class="field">Feature branch<input id="ghBranch" class="input mono" placeholder="ai/feature-name"></label>
+          <label class="field">Base branch<input id="ghBase" class="input mono" value="main"></label>
+          <label class="field span2">Pull request title<input id="ghPrTitle" class="input" placeholder="e.g. Add notes API"></label>
+          <label class="field span2">Pull request body<textarea id="ghPrBody" class="input" rows="2"></textarea></label>
+          <label class="check span2"><input id="ghApprove" type="checkbox"> I approve pushing these files to the feature branch and opening the pull request.</label>
+          <div class="span2"><button class="btn primary" type="submit">Create branch, push files &amp; open PR</button></div>
+          <p id="ghPushError" class="error-box hidden span2" role="alert"></p>
+        </form>
+      </article>
+    </section>
+
+    <!-- Updates -->
+    <section id="view-updates" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>Update Center</h3><button id="checkUpdatesBtn" class="btn small" type="button">Check for updates</button></header>
+        <div id="updateBox"><div class="skeleton h-16"></div></div>
+      </article>
+      <article class="card" id="adminReleaseCard">
+        <header class="card-head"><h3>Publish a release (admin)</h3></header>
+        <form id="releaseForm" class="form-grid">
+          <label class="field">Version<input id="relVersion" class="input mono" placeholder="1.1.0" required></label>
+          <label class="check"><input id="relMandatory" type="checkbox"> Mandatory security update</label>
+          <label class="field span2">Release notes<textarea id="relNotes" class="input" rows="3"></textarea></label>
+          <div class="span2"><button class="btn primary" type="submit">Publish release</button></div>
+        </form>
+        <div id="releaseList"></div>
+      </article>
+    </section>
+
+    <!-- Settings -->
+    <section id="view-settings" class="view hidden">
+      <article class="card">
+        <header class="card-head"><h3>Settings</h3></header>
+        <form id="settingsForm" class="form-grid">
+          <label class="field">Default provider preference<select id="setProvider" class="input"><option value="">Auto by priority</option></select></label>
+          <label class="field">Theme<select id="setTheme" class="input"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+          <label class="check"><input id="setFailover" type="checkbox" checked> Allow automatic provider failover in chat</label>
+          <label class="check"><input id="setUpdates" type="checkbox" checked> Notify me about app updates</label>
+          <div class="span2"><button class="btn primary" type="submit">Save settings</button></div>
+        </form>
+      </article>
+      <article class="card" id="adminCard">
+        <header class="card-head"><h3>Admin</h3></header>
+        <div id="adminBox"><p class="muted pad">Admin-only tools (user list &amp; audit log) appear here for administrators.</p></div>
+      </article>
+      <article class="card">
+        <header class="card-head"><h3>Keyboard shortcuts</h3></header>
+        <ul class="shortcuts">
+          <li><kbd>Ctrl/⌘ K</kbd> Focus chat search / new task</li>
+          <li><kbd>Ctrl/⌘ Enter</kbd> Send chat message</li>
+          <li><kbd>1–9</kbd> Switch sections (when not typing)</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+</div>
+
+<!-- Update popup -->
+<div id="updateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+  <div class="modal-card">
+    <h3 id="updateModalTitle">⬆️ Update available</h3>
+    <p id="updateModalBody"></p>
+    <div id="updateProgressWrap" class="hidden"><div class="progress"><div id="updateProgressBar" class="progress-bar"></div></div><p id="updateProgressText" class="muted"></p></div>
+    <div class="row gap end">
+      <button id="updateLaterBtn" class="btn" type="button">Later</button>
+      <button id="updateNowBtn" class="btn primary" type="button">Download &amp; Update</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

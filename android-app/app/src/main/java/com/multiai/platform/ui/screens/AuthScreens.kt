@@ -1,0 +1,209 @@
+package com.multiai.platform.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.multiai.platform.data.ApiClient
+import com.multiai.platform.data.SessionStore
+import com.multiai.platform.ui.components.AppTextField
+import com.multiai.platform.ui.components.PrimaryButton
+import com.multiai.platform.ui.components.SecondaryButton
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun SplashScreen(onDone: () -> Unit) {
+    LaunchedEffect(Unit) { delay(1100); onDone() }
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Multi-AI Platform", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("Chat · Agents · Code · Projects", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+data class OnboardingPage(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val body: String)
+
+@Composable
+fun OnboardingScreen(onFinish: () -> Unit) {
+    val pages = listOf(
+        OnboardingPage(Icons.Filled.ChatBubbleOutline, "All your AI, one chat", "Switch between OpenAI, Claude, Gemini, DeepSeek and your own keys — with automatic failover when a provider is busy."),
+        OnboardingPage(Icons.Filled.AutoAwesome, "Agent teams that work for you", "Planner, Coding, Research, Testing and Security agents collaborate on tasks with checkpoints and handoffs."),
+        OnboardingPage(Icons.Filled.Code, "Code on the go", "Open projects, edit files and run checks from your phone. Push branches and pull requests to GitHub with your approval.")
+    )
+    var page by remember { mutableStateOf(0) }
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onFinish, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
+        }
+        Spacer(Modifier.weight(1f))
+        val p = pages[page]
+        Box(
+            Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).align(Alignment.CenterHorizontally),
+            contentAlignment = Alignment.Center
+        ) { Icon(p.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) }
+        Spacer(Modifier.height(24.dp))
+        Text(p.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Text(p.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            pages.indices.forEach { i ->
+                Box(
+                    Modifier.height(8.dp).width(if (i == page) 28.dp else 8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (i == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                )
+                if (i < pages.lastIndex) Spacer(Modifier.width(6.dp))
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(if (page == pages.lastIndex) "Get started" else "Next", onClick = {
+            if (page == pages.lastIndex) onFinish() else page++
+        })
+    }
+}
+
+@Composable
+fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onOpenSettings: () -> Unit) {
+    var email by remember { mutableStateOf(store.userEmail()) }
+    var password by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var isRegister by remember { mutableStateOf(false) }
+    var showPw by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()).padding(24.dp)
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Box(
+            Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp)) }
+        Spacer(Modifier.height(18.dp))
+        Text(if (isRegister) "Create your account" else "Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("Sign in to your Multi-AI workspace.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        if (isRegister) {
+            AppTextField(name, { name = it }, "Full name", placeholder = "Your name")
+            Spacer(Modifier.height(14.dp))
+        }
+        AppTextField(email, { email = it }, "Email", placeholder = "you@example.com", keyboardType = KeyboardType.Email)
+        Spacer(Modifier.height(14.dp))
+        AppTextField(
+            password, { password = it }, "Password", placeholder = "At least 10 characters", password = !showPw,
+            keyboardType = KeyboardType.Password,
+            trailingIcon = {
+                IconButton(onClick = { showPw = !showPw }, modifier = Modifier.size(48.dp)) {
+                    Icon(if (showPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (showPw) "Hide password" else "Show password")
+                }
+            }
+        )
+        if (error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(
+            text = if (isRegister) "Create account" else "Sign in",
+            loading = busy,
+            enabled = email.isNotBlank() && password.length >= 10 && (!isRegister || name.isNotBlank()),
+            onClick = {
+                busy = true; error = null
+                // handled below via LaunchedEffect keyed on submit counter
+                submitAuth(api, store, isRegister, email, password, name, { busy = false; onLoggedIn() }, { e -> busy = false; error = e })
+            }
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Text(if (isRegister) "Already have an account?" else "New here?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { isRegister = !isRegister; error = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (isRegister) "Sign in" else "Create account")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton("Server settings", onClick = onOpenSettings)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Your API keys are stored encrypted on the server vault — never in this app, never in logs.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private var authJob: kotlinx.coroutines.Job? = null
+private fun submitAuth(
+    api: ApiClient, store: SessionStore, isRegister: Boolean, email: String, password: String, name: String,
+    onOk: () -> Unit, onErr: (String) -> Unit
+) {
+    // Fire on IO via a simple thread-backed coroutine scope kept alive by the caller composition.
+    // We use a dedicated scope created in the screen through rememberCoroutineScope in practice;
+    // here we launch with a lightweight approach: caller already set busy, we run and call back.
+    authJob?.cancel()
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+    authJob = scope.launch {
+        try {
+            val res = if (isRegister) api.register(email.trim(), password, name.trim()) else api.login(email.trim(), password)
+            if (res.user != null) {
+                store.setUserEmail(res.user.email)
+                kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onOk() } }
+            } else onErr(res.error ?: "Sign-in failed. Please try again.")
+        } catch (e: Exception) {
+            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onErr(e.message ?: "Could not sign in.") } }
+        }
+    }
+}
