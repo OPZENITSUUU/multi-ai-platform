@@ -1,18 +1,19 @@
-// Database layer: better-sqlite3 (WAL), versioned migrations, indexed schema.
+// Database layer: Node built-in node:sqlite (WAL), versioned migrations, indexed schema.
 // SQLite is the zero-config default; the schema is portable to PostgreSQL for multi-instance scaling.
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SERVER_DIR = path.dirname(new URL(import.meta.url).pathname);
+const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = process.env.DB_PATH || path.join(SERVER_DIR, '..', 'data', 'app.db');
 if (DB_PATH !== ':memory:') fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-db.pragma('busy_timeout = 5000');
-db.pragma('synchronous = NORMAL');
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+db.exec('PRAGMA busy_timeout = 5000;');
+db.exec('PRAGMA synchronous = NORMAL;');
 
 const MIGRATIONS = [
   `
@@ -46,23 +47,44 @@ const MIGRATIONS = [
   CREATE TABLE IF NOT EXISTS update_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, from_version TEXT DEFAULT '', to_version TEXT DEFAULT '', status TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')));
   CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, action TEXT NOT NULL, target TEXT DEFAULT '', detail TEXT DEFAULT '', ip TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')));
   CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id, created_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_prefix TEXT NOT NULL DEFAULT '', token_hash TEXT UNIQUE NOT NULL, last_used_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id, created_at DESC);
+  ALTER TABLE conversations ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat';
   `
 ];
 
 function migrate() {
   let v = 0;
-  try { v = db.pragma('user_version', { simple: true }); } catch { v = 0; }
+  try { v = Number(db.prepare('PRAGMA user_version').get()?.user_version || 0); } catch { v = 0; }
   MIGRATIONS.forEach((sql, i) => {
     if (v <= i) {
       db.exec(sql);
-      db.pragma(`user_version = ${i + 1}`);
+      db.exec(`PRAGMA user_version = ${i + 1};`);
     }
   });
 }
 migrate();
 
+function runTx(fn) {
+  db.exec('BEGIN');
+  try {
+    const res = fn();
+    db.exec('COMMIT');
+    return res;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
+function normParams(params) {
+  return params.map(v => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+}
+
 // Seed RBAC + initial release (idempotent).
-const seed = db.transaction(() => {
+runTx(() => {
   const insRole = db.prepare('INSERT OR IGNORE INTO roles(name) VALUES (?)');
   ['admin', 'user', 'viewer'].forEach(r => insRole.run(r));
   const perms = ['chat', 'tasks:run', 'providers:manage', 'connectors:manage', 'workspace:run', 'admin:users', 'admin:releases', 'audit:read'];
@@ -80,12 +102,11 @@ const seed = db.transaction(() => {
       .run('1.0.0', 'Initial production release: multi-provider AI platform with automatic cross-provider task handoff, coding workspace, GitHub connector, integrations marketplace, usage tracking and update center.', 'seed-v1.0.0');
   }
 });
-seed();
 
 export const q = {
-  all: (sql, ...p) => db.prepare(sql).all(...p),
-  get: (sql, ...p) => db.prepare(sql).get(...p),
-  run: (sql, ...p) => db.prepare(sql).run(...p)
+  all: (sql, ...p) => db.prepare(sql).all(...normParams(p)),
+  get: (sql, ...p) => db.prepare(sql).get(...normParams(p)),
+  run: (sql, ...p) => db.prepare(sql).run(...normParams(p))
 };
-export const tx = (fn) => db.transaction(fn)();
+export const tx = (fn) => runTx(fn);
 export default db;

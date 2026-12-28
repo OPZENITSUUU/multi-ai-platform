@@ -1,0 +1,16 @@
+{
+  "name": "multi-ai-platform-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run start --workspace=backend",
+    "start": "npm run start --workspace=backend",
+    "build": "node --check backend/server/index.js && node --check backend/server/db.js && node --check backend/server/crypto.js && node --check backend/server/providers.js && node --check backend/server/orchestrator.js && node --check backend/server/connectors.js",
+    "lint": "node --check backend/server/index.js && node --check backend/server/db.js && node --check backend/server/crypto.js && node --check backend/server/providers.js && node --check backend/server/orchestrator.js && node --check backend/server/connectors.js",
+    "test": "npm test --workspace=backend"
+  }
+}

@@ -1,46 +1,89 @@
-// External connectors. GitHub is fully implemented against the official REST API
-// (PAT or OAuth token). Other services ship with real API definitions, auth guidance
-// and honest capability flags — no fake "connected" states. A connector reports
-// 'connected' only after a live API call succeeds.
+// External connectors & app integrations.
+// All connectors marked implemented: true perform real live API verification — no fake "connected" states.
+import crypto from 'node:crypto';
 import { providerDef } from './providers.js';
 
 export const CONNECTOR_CATALOG = [
-  { id: 'github', name: 'GitHub', category: 'Development', icon: '🐙', auth: 'token', docs: 'Create a Personal Access Token (fine-grained recommended: Contents, Pull requests, Issues, Actions — read/write as needed) or complete OAuth.', capabilities: ['repos', 'files', 'branches', 'commits', 'pull-requests', 'issues', 'actions', 'ci'], implemented: true },
-  { id: 'gitlab', name: 'GitLab', category: 'Development', icon: '🦊', auth: 'token', docs: 'Settings → Access Tokens (api scope).', capabilities: ['repos', 'merge-requests', 'issues'], implemented: false, note: 'API client scaffolded; enable after configuring your instance token.' },
-  { id: 'bitbucket', name: 'Bitbucket', category: 'Development', icon: '🪣', auth: 'token', docs: 'App passwords with Repositories permission.', capabilities: ['repos', 'pull-requests'], implemented: false, note: 'Planned next.' },
-  { id: 'azure-devops', name: 'Azure DevOps', category: 'Development', icon: '☁️', auth: 'token', docs: 'Personal Access Tokens.', capabilities: ['repos', 'pipelines'], implemented: false, note: 'Planned next.' },
-  { id: 'dockerhub', name: 'Docker Hub', category: 'Development', icon: '🐳', auth: 'token', docs: 'Personal access tokens.', capabilities: ['images'], implemented: false, note: 'Read-only registry checks planned.' },
-  { id: 'npm', name: 'npm', category: 'Development', icon: '📦', auth: 'token', docs: 'Automation tokens.', capabilities: ['packages'], implemented: false, note: 'Planned next.' },
-  { id: 'pypi', name: 'PyPI', category: 'Development', icon: '🐍', auth: 'token', docs: 'API tokens.', capabilities: ['packages'], implemented: false, note: 'Planned next.' },
-  { id: 'google-drive', name: 'Google Drive', category: 'Productivity', icon: '📁', auth: 'oauth', docs: 'Google OAuth 2.0 client credentials.', capabilities: ['files'], implemented: false, note: 'OAuth flow requires your Google client ID/secret.' },
-  { id: 'google-docs', name: 'Google Docs', category: 'Productivity', icon: '📄', auth: 'oauth', docs: 'Google OAuth 2.0.', capabilities: ['documents'], implemented: false, note: 'OAuth flow requires your Google client ID/secret.' },
-  { id: 'google-sheets', name: 'Google Sheets', category: 'Productivity', icon: '📊', auth: 'oauth', docs: 'Google OAuth 2.0.', capabilities: ['spreadsheets'], implemented: false, note: 'OAuth flow requires your Google client ID/secret.' },
-  { id: 'google-calendar', name: 'Google Calendar', category: 'Productivity', icon: '📅', auth: 'oauth', docs: 'Google OAuth 2.0.', capabilities: ['events'], implemented: false, note: 'OAuth flow requires your Google client ID/secret.' },
-  { id: 'notion', name: 'Notion', category: 'Productivity', icon: '📝', auth: 'token', docs: 'Internal integration tokens (ntn_…).', capabilities: ['pages', 'search'], implemented: false, note: 'Token client planned.' },
-  { id: 'slack', name: 'Slack', category: 'Productivity', icon: '💬', auth: 'token', docs: 'Bot tokens (xoxb-…).', capabilities: ['messages', 'channels'], implemented: false, note: 'Bot token client planned.' },
-  { id: 'discord', name: 'Discord', category: 'Productivity', icon: '🎮', auth: 'token', docs: 'Bot tokens.', capabilities: ['messages'], implemented: false, note: 'Planned next.' },
-  { id: 'teams', name: 'Microsoft Teams', category: 'Productivity', icon: '👥', auth: 'oauth', docs: 'Microsoft Graph OAuth.', capabilities: ['messages'], implemented: false, note: 'Requires Azure app registration.' },
-  { id: 'jira', name: 'Jira', category: 'Project Management', icon: '🎫', auth: 'token', docs: 'API tokens (email + token).', capabilities: ['issues'], implemented: false, note: 'Planned next.' },
-  { id: 'linear', name: 'Linear', category: 'Project Management', icon: '⚡', auth: 'token', docs: 'Personal API keys.', capabilities: ['issues'], implemented: false, note: 'Planned next.' },
-  { id: 'trello', name: 'Trello', category: 'Project Management', icon: '📌', auth: 'token', docs: 'API keys + tokens.', capabilities: ['boards', 'cards'], implemented: false, note: 'Planned next.' },
-  { id: 'asana', name: 'Asana', category: 'Project Management', icon: '✅', auth: 'token', docs: 'Personal access tokens.', capabilities: ['tasks'], implemented: false, note: 'Planned next.' },
-  { id: 'figma', name: 'Figma', category: 'Design & Storage', icon: '🎨', auth: 'token', docs: 'Personal access tokens.', capabilities: ['files'], implemented: false, note: 'Planned next.' },
-  { id: 'dropbox', name: 'Dropbox', category: 'Design & Storage', icon: '📥', auth: 'token', docs: 'Access tokens.', capabilities: ['files'], implemented: false, note: 'Planned next.' },
-  { id: 'onedrive', name: 'OneDrive', category: 'Design & Storage', icon: '☁️', auth: 'oauth', docs: 'Microsoft Graph OAuth.', capabilities: ['files'], implemented: false, note: 'Requires Azure app registration.' },
-  { id: 'cloudflare', name: 'Cloudflare', category: 'Design & Storage', icon: '🧡', auth: 'token', docs: 'API tokens.', capabilities: ['dns', 'workers'], implemented: false, note: 'Planned next.' },
-  { id: 'aws', name: 'AWS', category: 'Design & Storage', icon: '🟧', auth: 'token', docs: 'Access keys (least-privilege IAM user recommended).', capabilities: ['s3', 'ec2'], implemented: false, note: 'Planned next — never use root keys.' },
-  { id: 'vercel', name: 'Vercel', category: 'Design & Storage', icon: '▲', auth: 'token', docs: 'Access tokens.', capabilities: ['deployments'], implemented: false, note: 'Planned next.' },
-  { id: 'supabase', name: 'Supabase', category: 'Design & Storage', icon: '🟢', auth: 'token', docs: 'Service role / personal tokens.', capabilities: ['projects', 'database'], implemented: false, note: 'Planned next.' }
+  { id: 'github', name: 'GitHub', category: 'Development', icon: 'github', auth: 'token', docs: 'Personal Access Token (Contents, Pull requests, Issues, Actions).', capabilities: ['repos', 'files', 'branches', 'commits', 'pull-requests', 'issues', 'actions'], implemented: true },
+  { id: 'gitlab', name: 'GitLab', category: 'Development', icon: 'gitlab', auth: 'token', docs: 'GitLab Personal Access Token (read_api or api scope).', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'vercel', name: 'Vercel', category: 'Development', icon: 'vercel', auth: 'token', docs: 'Vercel Personal Access Token from Account Settings → Tokens.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'cloudflare', name: 'Cloudflare', category: 'Development', icon: 'cloud', auth: 'token', docs: 'Cloudflare API Token with verification permission.', capabilities: ['verify'], implemented: true },
+  { id: 'custom-webhook', name: 'Custom Webhook', category: 'Webhooks & Apps', icon: 'webhook', auth: 'webhook', docs: 'HTTPS endpoint to receive live JSON events from this app (task completions, chat alerts, test pings).', capabilities: ['webhook', 'events'], implemented: true },
+  { id: 'slack', name: 'Slack', category: 'Productivity', icon: 'slack', auth: 'token', docs: 'Bot User OAuth Token (xoxb-…).', capabilities: ['verify', 'auth'], implemented: true },
+  { id: 'discord', name: 'Discord', category: 'Productivity', icon: 'discord', auth: 'token', docs: 'Discord Bot Token from the Developer Portal.', capabilities: ['verify', 'bot'], implemented: true },
+  { id: 'notion', name: 'Notion', category: 'Productivity', icon: 'notion', auth: 'token', docs: 'Internal integration secret (ntn_… or secret_…).', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'linear', name: 'Linear', category: 'Project Management', icon: 'linear', auth: 'token', docs: 'Linear Personal API Key from Settings → API.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'figma', name: 'Figma', category: 'Design & Storage', icon: 'figma', auth: 'token', docs: 'Figma Personal Access Token from Settings → Security.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'jira', name: 'Jira', category: 'Project Management', icon: 'ticket', auth: 'token', docs: 'Atlassian API token (email + token).', capabilities: ['issues'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'trello', name: 'Trello', category: 'Project Management', icon: 'board', auth: 'token', docs: 'API key + token.', capabilities: ['boards', 'cards'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'asana', name: 'Asana', category: 'Project Management', icon: 'check', auth: 'token', docs: 'Personal access token.', capabilities: ['tasks'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'bitbucket', name: 'Bitbucket', category: 'Development', icon: 'git', auth: 'token', docs: 'App password with repository access.', capabilities: ['repos', 'pull-requests'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'supabase', name: 'Supabase', category: 'Design & Storage', icon: 'database', auth: 'token', docs: 'Personal access token.', capabilities: ['projects', 'database'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'google-drive', name: 'Google Drive', category: 'Productivity', icon: 'folder', auth: 'oauth', docs: 'Google OAuth 2.0 client credentials.', capabilities: ['files'], implemented: false, note: 'Requires Google OAuth app setup.' },
+  { id: 'dropbox', name: 'Dropbox', category: 'Design & Storage', icon: 'cloud', auth: 'token', docs: 'Scoped access token.', capabilities: ['files'], implemented: false, note: 'Token vault ready; live API client planned.' },
+  { id: 'aws', name: 'AWS', category: 'Design & Storage', icon: 'server', auth: 'token', docs: 'Least-privilege IAM access key.', capabilities: ['s3', 'ec2'], implemented: false, note: 'Token vault ready; live API client planned.' }
 ];
 
 export const connectorDef = (id) => CONNECTOR_CATALOG.find(c => c.id === id) || null;
+
+// ---------- SSRF guard for user-supplied base URLs / webhooks ----------
+export function assertSafeBaseUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('Invalid URL format.'); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('URL must start with http:// or https://');
+  const host = u.hostname.toLowerCase();
+  const isPrivate = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1|\[::1\])/.test(host) || host.endsWith('.local') || host.endsWith('.internal');
+  const allowLocal = process.env.ALLOW_LOCAL_PROVIDERS === '1' || host === 'localhost' || host.startsWith('127.');
+  if (isPrivate && !allowLocal) throw new Error('URL points to a private or internal address. Set ALLOW_LOCAL_PROVIDERS=1 on the server to allow local endpoints.');
+  if (u.username || u.password) throw new Error('URL must not embed credentials.');
+  return u.toString().replace(/\/$/, '');
+}
+
+// Strict external-only guard for outbound webhooks (never allow localhost/loopback/metadata)
+export function assertSafeWebhookUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('Invalid webhook URL.'); }
+  if (u.protocol !== 'https:') throw new Error('Webhook URL must use https://');
+  const host = u.hostname.toLowerCase();
+  const isBlocked = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1|\[::1\])/.test(host) || host.endsWith('.local') || host.endsWith('.internal');
+  if (isBlocked) throw new Error('Webhook URL cannot target a local or private network address.');
+  if (u.username || u.password) throw new Error('Webhook URL must not embed credentials.');
+  return u.toString();
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Request timed out after 10 seconds.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function sendWebhook(url, secret, payload) {
+  const safeUrl = assertSafeWebhookUrl(url);
+  const body = JSON.stringify({ ...payload, timestamp: new Date().toISOString(), source: 'multi-ai-platform' });
+  const headers = { 'Content-Type': 'application/json', 'User-Agent': 'Multi-AI-Platform/1.0' };
+  if (secret) {
+    const sig = crypto.createHmac('sha256', String(secret)).update(body).digest('hex');
+    headers['X-MultiAI-Signature'] = `sha256=${sig}`;
+  }
+  const res = await fetchWithTimeout(safeUrl, { method: 'POST', headers, body }, 10000);
+  const text = await res.text().catch(() => '');
+  if (!res.ok) throw new Error(`Webhook returned HTTP ${res.status}: ${text.slice(0, 160)}`);
+  return { status: res.status, response: text.slice(0, 200) };
+}
 
 // ---------- GitHub REST API client ----------
 function ghHeaders(token) {
   return { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'multi-ai-platform' };
 }
 async function ghFetch(token, path, options = {}) {
-  const res = await fetch(`https://api.github.com${path}`, { ...options, headers: { ...ghHeaders(token), ...(options.headers || {}) } });
+  const res = await fetchWithTimeout(`https://api.github.com${path}`, { ...options, headers: { ...ghHeaders(token), ...(options.headers || {}) } });
   const text = await res.text();
   let json = null; try { json = text ? JSON.parse(text) : null; } catch {}
   if (!res.ok) throw new Error(`GitHub ${res.status}: ${json?.message || text.slice(0, 200)}`);
@@ -81,7 +124,7 @@ export const github = {
     return ghFetch(token, `/repos/${ownerRepo}/pulls`, { method: 'POST', body: JSON.stringify({ title, head, base, body }) });
   },
   async issues(token, ownerRepo, state = 'open') {
-    const j = await ghFetch(token, `/repos/${ownerRepo}/issues?state=${state}&per_page=50`);
+    const j = await ghFetch(token, `/repos/${ownerRepo}/issues?state=${encodeURIComponent(state)}&per_page=50`);
     return j.map(i => ({ number: i.number, title: i.title, state: i.state, pull_request: !!i.pull_request, html_url: i.html_url }));
   },
   async commits(token, ownerRepo, branch) {
@@ -93,23 +136,77 @@ export const github = {
     return (j.workflow_runs || []).map(r => ({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, head_branch: r.head_branch, html_url: r.html_url, created_at: r.created_at }));
   },
   async rerunAction(token, ownerRepo, runId) {
-    const res = await fetch(`https://api.github.com/repos/${ownerRepo}/actions/runs/${runId}/rerun`, { method: 'POST', headers: ghHeaders(token) });
+    const res = await fetchWithTimeout(`https://api.github.com/repos/${ownerRepo}/actions/runs/${encodeURIComponent(runId)}/rerun`, { method: 'POST', headers: ghHeaders(token) });
     if (!res.ok) throw new Error(`GitHub rerun failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
     return { ok: true };
   }
 };
 
-// SSRF guard for user-supplied base URLs (custom providers / Ollama).
-export function assertSafeBaseUrl(raw) {
-  let u;
-  try { u = new URL(raw); } catch { throw new Error('Invalid base URL'); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Base URL must be http or https');
-  const host = u.hostname.toLowerCase();
-  const isPrivate = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1|\[::1\])/.test(host) || host.endsWith('.local') || host.endsWith('.internal');
-  const allowLocal = process.env.ALLOW_LOCAL_PROVIDERS === '1' || host === 'localhost' || host.startsWith('127.');
-  if (isPrivate && !allowLocal) throw new Error('Base URL points to a private/local address. Set ALLOW_LOCAL_PROVIDERS=1 on the server to allow local endpoints (e.g. Ollama).');
-  if (u.username || u.password) throw new Error('Base URL must not contain credentials');
-  return u.toString().replace(/\/$/, '');
+// ---------- Live verification across implemented integrations ----------
+export async function verifyConnector(service, token, meta = {}) {
+  switch (service) {
+    case 'github':
+      return github.test(token);
+    case 'gitlab': {
+      const r = await fetchWithTimeout('https://gitlab.com/api/v4/user', { headers: { 'PRIVATE-TOKEN': token } });
+      if (!r.ok) throw new Error(`GitLab ${r.status}`);
+      const j = await r.json();
+      return { username: j.username, name: j.name };
+    }
+    case 'vercel': {
+      const r = await fetchWithTimeout('https://api.vercel.com/v2/user', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Vercel ${r.status}`);
+      const j = await r.json();
+      return { username: j.user?.username || j.username, name: j.user?.name || '' };
+    }
+    case 'cloudflare': {
+      const r = await fetchWithTimeout('https://api.cloudflare.com/client/v4/user/tokens/verify', { headers: { Authorization: `Bearer ${token}` } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.success) throw new Error(j.errors?.[0]?.message || `Cloudflare ${r.status}`);
+      return { status: j.result?.status || 'active' };
+    }
+    case 'slack': {
+      const r = await fetchWithTimeout('https://slack.com/api/auth.test', { headers: { Authorization: `Bearer ${token}` } });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Slack authentication failed.');
+      return { team: j.team, user: j.user };
+    }
+    case 'discord': {
+      const r = await fetchWithTimeout('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${token}` } });
+      if (!r.ok) throw new Error(`Discord ${r.status}`);
+      const j = await r.json();
+      return { username: j.username, id: j.id };
+    }
+    case 'notion': {
+      const r = await fetchWithTimeout('https://api.notion.com/v1/users/me', { headers: { Authorization: `Bearer ${token}`, 'Notion-Version': '2022-06-28' } });
+      if (!r.ok) throw new Error(`Notion ${r.status}`);
+      const j = await r.json();
+      return { name: j.name, type: j.type };
+    }
+    case 'figma': {
+      const r = await fetchWithTimeout('https://api.figma.com/v1/me', { headers: { 'X-Figma-Token': token } });
+      if (!r.ok) throw new Error(`Figma ${r.status}`);
+      const j = await r.json();
+      return { handle: j.handle, email: j.email };
+    }
+    case 'linear': {
+      const r = await fetchWithTimeout('https://api.linear.app/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: token },
+        body: JSON.stringify({ query: '{ viewer { id name } }' })
+      });
+      const j = await r.json();
+      if (j.errors) throw new Error(j.errors[0]?.message || 'Linear authentication failed.');
+      return j.data?.viewer || {};
+    }
+    case 'custom-webhook': {
+      const url = meta?.webhookUrl;
+      if (!url) throw new Error('No webhook URL configured for this integration.');
+      return sendWebhook(url, token, { event: 'integration.verify', message: 'Webhook verification ping from Multi-AI Platform.' });
+    }
+    default:
+      throw new Error(`${connectorDef(service)?.name || service} live verification is not implemented yet. Credentials remain encrypted until its API client ships.`);
+  }
 }
 
 export { providerDef };

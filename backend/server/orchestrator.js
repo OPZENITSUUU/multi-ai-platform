@@ -6,7 +6,7 @@
 // restart resumes interrupted tasks without repeating completed work.
 import { q, tx } from './db.js';
 import { decrypt } from './crypto.js';
-import { chat, classifyError, estimateCost, estimateTokens, providerDef } from './providers.js';
+import { chat, classifyError, estimateCost, estimateTokens, providerDef, ProviderError } from './providers.js';
 
 const running = new Map(); // taskId -> { cancelled: boolean }
 

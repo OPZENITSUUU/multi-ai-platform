@@ -12,14 +12,14 @@ import { fileURLToPath } from 'node:url';
 import { q, tx } from './db.js';
 import { encrypt, decrypt, maskSecret, hashPassword, verifyPassword, signToken, verifyToken, tokenSecret, randomId, sha256 } from './crypto.js';
 import { PROVIDER_DEFS, providerDef, listModels, testConnection, chat, classifyError, estimateCost } from './providers.js';
-import { CONNECTOR_CATALOG, connectorDef, github, assertSafeBaseUrl } from './connectors.js';
+import { CONNECTOR_CATALOG, connectorDef, github, assertSafeBaseUrl, assertSafeWebhookUrl, verifyConnector, sendWebhook } from './connectors.js';
 import { runTask, cancelTask, summarizeTask, recoverInterruptedTasks, AGENT_ROLES } from './orchestrator.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-const PORT = process.env.PORT || 8080;
+const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
 const app = express();
@@ -32,22 +32,23 @@ app.use(compression({ level: 6, threshold: 1024 }));
 // ---------- Security headers ----------
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; font-src 'self' data:; manifest-src 'self'; worker-src 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'");
   next();
 });
 
-// Strict CORS: same-origin by default; allow explicit CORS_ORIGIN list.
+// Strict CORS: same-origin by default; allow explicit CORS_ORIGIN list + matching host.
 const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && (allowedOrigins.includes(origin) || origin === `http://localhost:${PORT}` || origin.startsWith('http://127.0.0.1'))) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const originMatchesHost = origin && host && (origin === `https://${host}` || origin === `http://${host}`);
+  if (origin && (originMatchesHost || allowedOrigins.includes(origin) || origin === `http://localhost:${PORT}` || origin.startsWith('http://127.0.0.1'))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token, Authorization');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token, X-Requested-With, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   }
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
@@ -107,26 +108,64 @@ function pageParams(req) {
 }
 
 // ---------- Auth ----------
+function setCookieWithPartition(res, name, value, { httpOnly, secure, sameSite, path: cookiePath, maxAge, partitioned }) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${cookiePath || '/'}`, `Max-Age=${Math.floor(maxAge / 1000)}`];
+  if (sameSite) parts.push(`SameSite=${sameSite}`);
+  if (secure) parts.push('Secure');
+  if (httpOnly) parts.push('HttpOnly');
+  if (partitioned && secure) parts.push('Partitioned');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function clearAuthCookies(req, res) {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || isProd;
+  const parts = (name) => {
+    const p = [`${name}=`, 'Path=/', 'Max-Age=0', `SameSite=${isHttps ? 'None' : 'Lax'}`];
+    if (isHttps) { p.push('Secure', 'Partitioned'); }
+    return p.join('; ');
+  };
+  res.append('Set-Cookie', parts('session') + '; HttpOnly');
+  res.append('Set-Cookie', parts('csrf'));
+}
+
 function issueSession(req, res, user) {
   const sid = randomId(24);
   const token = signToken({ sub: user.id, sid, email: user.email, role: user.role }, tokenSecret(), 7 * 24 * 3600);
   const exp = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
   q.run('INSERT INTO sessions(id, user_id, token_hash, ip, user_agent, expires_at) VALUES (?,?,?,?,?,?)', sid, user.id, sha256(token), req.ip, (req.headers['user-agent'] || '').slice(0, 200), exp);
-  res.cookie('session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 3600 * 1000 });
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || isProd;
+  const maxAge = 7 * 24 * 3600 * 1000;
+  setCookieWithPartition(res, 'session', token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? 'None' : 'Lax', path: '/', maxAge, partitioned: isHttps });
   const csrf = randomId(24);
-  res.cookie('csrf', csrf, { httpOnly: false, secure: isProd, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 3600 * 1000 });
-  return csrf;
+  setCookieWithPartition(res, 'csrf', csrf, { httpOnly: false, secure: isHttps, sameSite: isHttps ? 'None' : 'Lax', path: '/', maxAge, partitioned: isHttps });
+  return { token, csrf };
 }
 
 function authRequired(req, res, next) {
   const cookies = parseCookies(req);
-  let token = cookies.session;
   const authz = req.headers.authorization || '';
-  if (!token && authz.startsWith('Bearer ')) token = authz.slice(7);
+  const bearer = authz.startsWith('Bearer ') ? authz.slice(7).trim() : '';
+
+  // Support revocable external/mobile App API tokens (mai_ prefix)
+  if (bearer.startsWith('mai_')) {
+    const tRow = q.get('SELECT * FROM api_tokens WHERE token_hash=?', sha256(bearer));
+    if (!tRow) return res.status(401).json({ error: 'Invalid or revoked app API token.' });
+    const user = q.get('SELECT * FROM users WHERE id=?', tRow.user_id);
+    if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
+    try { q.run("UPDATE api_tokens SET last_used_at=datetime('now') WHERE id=?", tRow.id); } catch {}
+    req.user = user;
+    req.apiTokenId = tRow.id;
+    return next();
+  }
+
+  const token = bearer || cookies.session || '';
   const data = token ? verifyToken(token, tokenSecret()) : null;
   if (!data) return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   const session = q.get('SELECT * FROM sessions WHERE id=? AND revoked=0', data.sid);
   if (!session || session.token_hash !== sha256(token)) return res.status(401).json({ error: 'Session expired. Please sign in again.' });
+  if (session.expires_at && new Date(session.expires_at).getTime() < Date.now()) {
+    return res.status(401).json({ error: 'Session expired. Please sign in again.' });
+  }
   const user = q.get('SELECT * FROM users WHERE id=?', data.sub);
   if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
   req.user = user;
@@ -136,11 +175,16 @@ function authRequired(req, res, next) {
 
 function csrfGuard(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.headers.authorization?.startsWith('Bearer ')) return next(); // API clients use Bearer + no cookie ambient auth risk
+  if (req.headers.authorization?.startsWith('Bearer ')) return next();
   const cookies = parseCookies(req);
   const header = req.headers['x-csrf-token'];
-  if (!cookies.csrf || !header || cookies.csrf !== header) return res.status(403).json({ error: 'CSRF validation failed. Refresh the page and try again.' });
-  next();
+  if (cookies.csrf && header && cookies.csrf === header) return next();
+  // Fallback for iframe contexts where document.cookie is hidden: verify same-origin + custom header
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const origin = req.headers.origin || '';
+  const originOk = !origin || origin === `https://${host}` || origin === `http://${host}` || origin.startsWith('http://127.0.0.1') || origin.startsWith('http://localhost');
+  if (originOk && req.headers['x-requested-with'] === 'fetch') return next();
+  return res.status(403).json({ error: 'Security verification failed. Please refresh the page and try again.' });
 }
 
 function requireRole(...roles) {
@@ -152,43 +196,70 @@ app.use('/api', (req, res, next) => {
   return csrfGuard(req, res, next);
 });
 
-app.post('/api/auth/register', rateLimit(15 * 60 * 1000, 10, 'register'), async (req, res) => {
+app.post('/api/auth/register', rateLimit(15 * 60 * 1000, 15, 'register'), async (req, res) => {
   const { email, password, name } = req.body || {};
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'A valid email address is required.' });
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ error: 'A valid email address is required.' });
   if (!password || String(password).length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' });
-  const existing = q.get('SELECT id FROM users WHERE email=?', email.toLowerCase());
-  if (existing) return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+  const existing = q.get('SELECT id FROM users WHERE email=?', cleanEmail);
+  if (existing) return res.status(409).json({ error: 'An account with this email already exists. Switch to Sign in instead.' });
   const isFirst = q.get('SELECT COUNT(*) AS c FROM users').c === 0;
   const hash = await hashPassword(password);
-  const info = q.run('INSERT INTO users(email, name, password_hash, role) VALUES (?,?,?,?)', email.toLowerCase(), String(name || '').slice(0, 100), hash, isFirst ? 'admin' : 'user');
+  const info = q.run('INSERT INTO users(email, name, password_hash, role) VALUES (?,?,?,?)', cleanEmail, String(name || '').trim().slice(0, 100), hash, isFirst ? 'admin' : 'user');
   const user = q.get('SELECT * FROM users WHERE id=?', info.lastInsertRowid);
   q.run('INSERT OR IGNORE INTO user_settings(user_id, settings_json) VALUES (?,?)', user.id, '{}');
-  issueSession(req, res, user);
+  const { token, csrf } = issueSession(req, res, user);
   audit(user.id, 'auth.register', user.email, '', req);
-  res.status(201).json({ user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  res.status(201).json({ user: { id: user.id, email: user.email, name: user.name, role: user.role }, token, csrf });
 });
 
-app.post('/api/auth/login', rateLimit(15 * 60 * 1000, 20, 'login'), async (req, res) => {
+app.post('/api/auth/login', rateLimit(15 * 60 * 1000, 30, 'login'), async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password) return res.status(400).json({ error: 'Email and password are required.' });
-  const user = q.get('SELECT * FROM users WHERE email=?', String(email).toLowerCase());
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !password) return res.status(400).json({ error: 'Email and password are required.' });
+  const user = q.get('SELECT * FROM users WHERE email=?', cleanEmail);
   const ok = user ? await verifyPassword(user.password_hash, password) : false;
-  if (!ok) { audit(user?.id, 'auth.login_failed', String(email), '', req); return res.status(401).json({ error: 'Invalid email or password.' }); }
+  if (!ok) { audit(user?.id, 'auth.login_failed', cleanEmail, '', req); return res.status(401).json({ error: 'Invalid email or password. Need an account? Switch to Create account.' }); }
   q.run("UPDATE users SET last_login_at=datetime('now') WHERE id=?", user.id);
-  issueSession(req, res, user);
+  const { token, csrf } = issueSession(req, res, user);
   audit(user.id, 'auth.login', user.email, '', req);
-  res.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  res.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role }, token, csrf });
 });
 
 app.post('/api/auth/logout', authRequired, (req, res) => {
-  q.run('UPDATE sessions SET revoked=1 WHERE id=?', req.sessionId);
-  res.clearCookie('session', { path: '/' }); res.clearCookie('csrf', { path: '/' });
+  if (req.sessionId) q.run('UPDATE sessions SET revoked=1 WHERE id=?', req.sessionId);
+  clearAuthCookies(req, res);
   audit(req.user.id, 'auth.logout', req.user.email, '', req);
   res.json({ ok: true });
 });
 
 app.get('/api/auth/me', authRequired, (req, res) => {
-  res.json({ user: { id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role, created_at: req.user.created_at } });
+  const cookies = parseCookies(req);
+  res.json({
+    user: { id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role, created_at: req.user.created_at },
+    csrf: cookies.csrf || ''
+  });
+});
+
+// ---------- App API Tokens (for Android / external app integrations) ----------
+app.get('/api/tokens', authRequired, (req, res) => {
+  const tokens = q.all('SELECT id, label, token_prefix, last_used_at, created_at FROM api_tokens WHERE user_id=? ORDER BY id DESC', req.user.id);
+  res.json({ tokens });
+});
+app.post('/api/tokens', authRequired, rateLimit(60 * 1000, 20, 'tokens'), (req, res) => {
+  const label = String(req.body?.label || 'External App Token').trim().slice(0, 100) || 'External App Token';
+  const rawToken = `mai_${randomId(24)}`;
+  const prefix = `${rawToken.slice(0, 10)}…${rawToken.slice(-4)}`;
+  const info = q.run('INSERT INTO api_tokens(user_id, label, token_prefix, token_hash) VALUES (?,?,?,?)', req.user.id, label, prefix, sha256(rawToken));
+  audit(req.user.id, 'token.create', label, prefix, req);
+  res.status(201).json({ token: rawToken, record: q.get('SELECT id, label, token_prefix, last_used_at, created_at FROM api_tokens WHERE id=?', info.lastInsertRowid) });
+});
+app.delete('/api/tokens/:id', authRequired, (req, res) => {
+  const row = q.get('SELECT id, label FROM api_tokens WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  if (!row) return res.status(404).json({ error: 'Token not found.' });
+  q.run('DELETE FROM api_tokens WHERE id=?', row.id);
+  audit(req.user.id, 'token.revoke', row.label, '', req);
+  res.json({ ok: true });
 });
 
 // ---------- Health / meta ----------
@@ -300,11 +371,12 @@ app.get('/api/conversations', authRequired, (req, res) => {
   res.json({ conversations: rows, total, limit, offset });
 });
 app.post('/api/conversations', authRequired, (req, res) => {
-  const { title, provider, model, accountId, systemPrompt, temperature, maxTokens, folder, projectId } = req.body || {};
-  const info = q.run('INSERT INTO conversations(user_id, title, provider, model, account_id, system_prompt, temperature, max_tokens, folder, project_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    req.user.id, String(title || 'New conversation').slice(0, 200), provider || '', model || '', accountId || null,
-    String(systemPrompt || '').slice(0, 8000), Number.isFinite(+temperature) ? +temperature : 0.7,
-    Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : 4096, String(folder || '').slice(0, 100), projectId || null);
+  const { title, provider, model, accountId, systemPrompt, temperature, maxTokens, folder, projectId, mode } = req.body || {};
+  const cleanMode = mode === 'coding' ? 'coding' : 'chat';
+  const info = q.run('INSERT INTO conversations(user_id, title, provider, model, account_id, system_prompt, temperature, max_tokens, folder, project_id, mode) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    req.user.id, String(title || (cleanMode === 'coding' ? 'New coding session' : 'New conversation')).slice(0, 200), provider || '', model || '', accountId || null,
+    String(systemPrompt || '').slice(0, 8000), Number.isFinite(+temperature) ? +temperature : (cleanMode === 'coding' ? 0.2 : 0.7),
+    Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : (cleanMode === 'coding' ? 8192 : 4096), String(folder || '').slice(0, 100), projectId || null, cleanMode);
   res.status(201).json({ conversation: q.get('SELECT * FROM conversations WHERE id=?', info.lastInsertRowid) });
 });
 app.get('/api/conversations/:id', authRequired, (req, res) => {
@@ -316,8 +388,9 @@ app.get('/api/conversations/:id', authRequired, (req, res) => {
 app.patch('/api/conversations/:id', authRequired, (req, res) => {
   const conv = q.get('SELECT * FROM conversations WHERE id=? AND user_id=?', req.params.id, req.user.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
-  const { title, folder, provider, model, accountId, systemPrompt, temperature, maxTokens } = req.body || {};
-  q.run(`UPDATE conversations SET title=?, folder=?, provider=?, model=?, account_id=?, system_prompt=?, temperature=?, max_tokens=?, updated_at=datetime('now') WHERE id=?`,
+  const { title, folder, provider, model, accountId, systemPrompt, temperature, maxTokens, projectId, mode } = req.body || {};
+  const nextMode = mode !== undefined ? (mode === 'coding' ? 'coding' : 'chat') : (conv.mode || 'chat');
+  q.run(`UPDATE conversations SET title=?, folder=?, provider=?, model=?, account_id=?, system_prompt=?, temperature=?, max_tokens=?, project_id=?, mode=?, updated_at=datetime('now') WHERE id=?`,
     title !== undefined ? String(title).slice(0, 200) : conv.title,
     folder !== undefined ? String(folder).slice(0, 100) : conv.folder,
     provider !== undefined ? provider : conv.provider,
@@ -326,6 +399,8 @@ app.patch('/api/conversations/:id', authRequired, (req, res) => {
     systemPrompt !== undefined ? String(systemPrompt).slice(0, 8000) : conv.system_prompt,
     temperature !== undefined && Number.isFinite(+temperature) ? +temperature : conv.temperature,
     maxTokens !== undefined && Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : conv.max_tokens,
+    projectId !== undefined ? (projectId || null) : conv.project_id,
+    nextMode,
     conv.id);
   res.json({ conversation: q.get('SELECT * FROM conversations WHERE id=?', conv.id) });
 });
@@ -354,24 +429,49 @@ app.get('/api/conversations/:id/export', authRequired, (req, res) => {
 });
 
 // Chat send: tries the conversation's selected account first, then fails over by priority.
-// This is the same handoff principle as tasks, applied to interactive chat.
+// Supports mode: 'chat' | 'coding' with optional project/file context injection.
 app.post('/api/chat', authRequired, rateLimit(60 * 1000, 120, 'chat'), async (req, res) => {
-  const { conversationId, content, accountId, provider, model, temperature, maxTokens, attachments } = req.body || {};
+  const { conversationId, content, accountId, provider, model, temperature, maxTokens, attachments, mode, language, projectId, activeFile } = req.body || {};
   if (!conversationId) return res.status(400).json({ error: 'conversationId is required.' });
   if (!content || !String(content).trim()) return res.status(400).json({ error: 'Message content is required.' });
   const conv = q.get('SELECT * FROM conversations WHERE id=? AND user_id=?', conversationId, req.user.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
 
+  const effectiveMode = mode === 'coding' ? 'coding' : (mode === 'chat' ? 'chat' : (conv.mode || 'chat'));
   const userText = String(content).slice(0, 32000);
   const attachNote = Array.isArray(attachments) && attachments.length
     ? `\n\n[Attachments: ${attachments.slice(0, 10).map(a => `${String(a.name || 'file').slice(0, 100)}${a.text ? ` — ${String(a.text).slice(0, 4000)}` : ''}`).join('; ')}]`
     : '';
   q.run('INSERT INTO messages(conversation_id, user_id, role, content) VALUES (?,?,?,?)', conv.id, req.user.id, 'user', userText + (attachNote ? `\n\n${attachNote}` : ''));
-  q.run(`UPDATE conversations SET title=CASE WHEN title='New conversation' THEN ? ELSE title END, updated_at=datetime('now') WHERE id=?`, userText.slice(0, 60), conv.id);
+  q.run(`UPDATE conversations SET title=CASE WHEN title IN ('New conversation','New coding session') THEN ? ELSE title END, mode=?, updated_at=datetime('now') WHERE id=?`, userText.slice(0, 60), effectiveMode, conv.id);
 
   const history = q.all('SELECT role, content FROM messages WHERE conversation_id=? ORDER BY id ASC LIMIT 100', conv.id);
   const messages = [];
-  if (conv.system_prompt) messages.push({ role: 'system', content: conv.system_prompt });
+
+  const systemParts = [];
+  if (effectiveMode === 'coding') {
+    const langHint = language && language !== 'auto' ? `Primary language/stack: ${String(language).slice(0, 40)}.` : 'Detect the best language/framework from the user prompt and active files.';
+    systemParts.push(
+      'You are an expert senior software engineer in Coding Mode inside Multi-AI Platform.',
+      langHint,
+      'Always write clean, complete, production-ready, secure code without placeholders or hardcoded secrets.',
+      'Label every fenced code block with its language and suggested relative file path when applicable (e.g. ```js:src/app.js).',
+      'Keep explanations crisp and actionable: explain key changes briefly after the code block.'
+    );
+    const targetPid = projectId || conv.project_id;
+    if (targetPid) {
+      const proj = q.get('SELECT id, name FROM projects WHERE id=? AND user_id=?', targetPid, req.user.id);
+      if (proj) {
+        const files = q.all('SELECT path, LENGTH(content) AS size FROM project_files WHERE project_id=? ORDER BY path LIMIT 40', proj.id);
+        systemParts.push(`Workspace project "${proj.name}" files:\n${files.length ? files.map(f => `- ${f.path} (${f.size} B)`).join('\n') : '(empty project)'}`);
+      }
+    }
+    if (activeFile?.path && typeof activeFile.content === 'string') {
+      systemParts.push(`Currently open file: ${String(activeFile.path).slice(0, 200)}\n\`\`\`\n${activeFile.content.slice(0, 12000)}\n\`\`\``);
+    }
+  }
+  if (conv.system_prompt) systemParts.push(conv.system_prompt);
+  if (systemParts.length) messages.push({ role: 'system', content: systemParts.join('\n\n') });
   for (const m of history) messages.push({ role: m.role, content: m.content });
 
   const candidates = [];
@@ -381,7 +481,6 @@ app.post('/api/chat', authRequired, rateLimit(60 * 1000, 120, 'chat'), async (re
   if (conv.account_id) pushAcct(q.get('SELECT * FROM provider_accounts WHERE id=? AND user_id=? AND enabled=1', conv.account_id, req.user.id));
   const preferredProvider = provider || conv.provider;
   q.all('SELECT * FROM provider_accounts WHERE user_id=? AND enabled=1 ORDER BY priority ASC, id ASC', req.user.id).forEach(pushAcct);
-  // Explicitly requested account (accountId param) is always tried first; then conversation preference, then priority.
   const explicitId = accountId ? Number(accountId) : null;
   candidates.sort((a, b) => {
     const ea = explicitId && a.id === explicitId ? 0 : 1;
@@ -390,10 +489,10 @@ app.post('/api/chat', authRequired, rateLimit(60 * 1000, 120, 'chat'), async (re
     return ((a.provider === preferredProvider ? 0 : 1) - (b.provider === preferredProvider ? 0 : 1)) || a.priority - b.priority || a.id - b.id;
   });
 
-  if (!candidates.length) return res.status(400).json({ error: 'No AI provider is connected yet. Add an API key in Providers (or enable the built-in provider), then send your message again.' });
+  if (!candidates.length) return res.status(400).json({ error: 'No AI provider is connected yet. Add an API key in Providers, then send your message again.' });
 
-  const temp = Number.isFinite(+temperature) ? +temperature : (conv.temperature ?? 0.7);
-  const maxTok = Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : (conv.max_tokens || 4096);
+  const temp = Number.isFinite(+temperature) ? +temperature : (effectiveMode === 'coding' ? 0.2 : (conv.temperature ?? 0.7));
+  const maxTok = Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : (conv.max_tokens || (effectiveMode === 'coding' ? 8192 : 4096));
   let lastErr = null;
   const attempts = [];
   for (const acct of candidates) {
@@ -408,7 +507,7 @@ app.post('/api/chat', authRequired, rateLimit(60 * 1000, 120, 'chat'), async (re
       const info = q.run('INSERT INTO messages(conversation_id, user_id, role, content, provider, model, account_id, tokens_in, tokens_out, cost_usd) VALUES (?,?,?,?,?,?,?,?,?,?)',
         conv.id, req.user.id, 'assistant', result.content, acct.provider, result.model || mdl, acct.id, usage.prompt_tokens || 0, usage.completion_tokens || 0, cost);
       q.run(`UPDATE conversations SET provider=?, model=?, account_id=?, updated_at=datetime('now') WHERE id=?`, acct.provider, result.model || mdl, acct.id, conv.id);
-      return res.json({ message: q.get('SELECT * FROM messages WHERE id=?', info.lastInsertRowid), provider: acct.provider, model: result.model || mdl, attempts });
+      return res.json({ message: q.get('SELECT * FROM messages WHERE id=?', info.lastInsertRowid), provider: acct.provider, model: result.model || mdl, mode: effectiveMode, attempts });
     } catch (e) {
       const cls = classifyError(e);
       attempts.push({ provider: acct.provider, model: mdl, error: cls.label });
@@ -570,27 +669,38 @@ app.get('/api/connectors', authRequired, (req, res) => {
   res.json({ connectors: rows.map(publicConnector), catalog: CONNECTOR_CATALOG });
 });
 app.post('/api/connectors', authRequired, (req, res) => {
-  const { service, label, token, credentials, scopes, mode } = req.body || {};
+  const { service, label, token, credentials, scopes, mode, webhookUrl } = req.body || {};
   const def = connectorDef(service);
   if (!def) return res.status(400).json({ error: `Unknown service "${service}".` });
-  const secret = token || credentials;
-  if (!secret) return res.status(400).json({ error: `${def.name} requires an access token (never your account password).` });
-  const info = q.run('INSERT INTO connectors(user_id, service, label, enc_credentials, scopes, mode, status) VALUES (?,?,?,?,?,?,?)',
-    req.user.id, service, String(label || def.name).slice(0, 100), encrypt(String(secret)), String(scopes || '').slice(0, 500), mode === 'read-only' ? 'read-only' : 'read-write', 'untested');
+  const secret = token || credentials || '';
+  const meta = {};
+  if (service === 'custom-webhook') {
+    if (!webhookUrl) return res.status(400).json({ error: 'A valid https:// webhook URL is required.' });
+    try { meta.webhookUrl = assertSafeWebhookUrl(String(webhookUrl).trim()); } catch (e) { return res.status(400).json({ error: e.message }); }
+  } else if (!secret) {
+    return res.status(400).json({ error: `${def.name} requires an access token (never your account password).` });
+  }
+  const info = q.run('INSERT INTO connectors(user_id, service, label, enc_credentials, scopes, mode, meta_json, status) VALUES (?,?,?,?,?,?,?,?)',
+    req.user.id, service, String(label || def.name).trim().slice(0, 100) || def.name, secret ? encrypt(String(secret)) : null, String(scopes || '').slice(0, 500), mode === 'read-only' ? 'read-only' : 'read-write', json(meta), 'untested');
   audit(req.user.id, 'connector.add', service, '', req);
   res.status(201).json({ connector: publicConnector(q.get('SELECT * FROM connectors WHERE id=?', info.lastInsertRowid)) });
 });
 app.patch('/api/connectors/:id', authRequired, (req, res) => {
   const row = q.get('SELECT * FROM connectors WHERE id=? AND user_id=?', req.params.id, req.user.id);
   if (!row) return res.status(404).json({ error: 'Connector not found.' });
-  const { label, token, credentials, scopes, mode, enabled } = req.body || {};
+  const { label, token, credentials, scopes, mode, enabled, webhookUrl } = req.body || {};
   const secret = token || credentials;
-  q.run(`UPDATE connectors SET label=?, enc_credentials=COALESCE(?, enc_credentials), scopes=?, mode=?, enabled=?, status=CASE WHEN ? IS NOT NULL THEN 'untested' ELSE status END, updated_at=datetime('now') WHERE id=?`,
+  const meta = safeParse(row.meta_json, {});
+  if (webhookUrl !== undefined && row.service === 'custom-webhook') {
+    try { meta.webhookUrl = assertSafeWebhookUrl(String(webhookUrl).trim()); } catch (e) { return res.status(400).json({ error: e.message }); }
+  }
+  q.run(`UPDATE connectors SET label=?, enc_credentials=COALESCE(?, enc_credentials), scopes=?, mode=?, enabled=?, meta_json=?, status=CASE WHEN ? IS NOT NULL THEN 'untested' ELSE status END, updated_at=datetime('now') WHERE id=?`,
     label !== undefined ? (String(label).trim().slice(0, 100) || row.label) : row.label,
     secret ? encrypt(String(secret)) : null,
     scopes !== undefined ? String(scopes).slice(0, 500) : row.scopes,
     mode !== undefined ? (mode === 'read-only' ? 'read-only' : 'read-write') : row.mode,
     enabled !== undefined ? (enabled ? 1 : 0) : row.enabled,
+    json(meta),
     secret ? 1 : null, row.id);
   res.json({ connector: publicConnector(q.get('SELECT * FROM connectors WHERE id=?', row.id)) });
 });
@@ -604,40 +714,36 @@ app.delete('/api/connectors/:id', authRequired, (req, res) => {
 app.post('/api/connectors/:id/test', authRequired, async (req, res) => {
   const row = q.get('SELECT * FROM connectors WHERE id=? AND user_id=?', req.params.id, req.user.id);
   if (!row) return res.status(404).json({ error: 'Connector not found.' });
-  const token = decryptOrNull(row.enc_credentials);
-  if (!token) return res.status(400).json({ error: 'No credentials stored for this connector.' });
+  const token = decryptOrNull(row.enc_credentials) || '';
+  const meta = safeParse(row.meta_json, {});
+  if (row.service !== 'custom-webhook' && !token) return res.status(400).json({ error: 'No credentials stored for this connector.' });
   try {
-    let detail = {};
-    if (row.service === 'github') detail = await github.test(token);
-    else {
-      // Honest verification for scaffolded connectors: validate shape, attempt a harmless API call where known.
-      if (row.service === 'slack') {
-        const r = await fetch('https://slack.com/api/auth.test', { headers: { Authorization: `Bearer ${token}` } });
-        const j = await r.json();
-        if (!j.ok) throw new Error(j.error || 'Slack auth failed');
-        detail = { team: j.team };
-      } else if (row.service === 'notion') {
-        const r = await fetch('https://api.notion.com/v1/users/me', { headers: { Authorization: `Bearer ${token}`, 'Notion-Version': '2022-06-28' } });
-        if (!r.ok) throw new Error(`Notion ${r.status}`);
-        detail = await r.json();
-      } else if (row.service === 'figma') {
-        const r = await fetch('https://api.figma.com/v1/me', { headers: { 'X-Figma-Token': token } });
-        if (!r.ok) throw new Error(`Figma ${r.status}`);
-        detail = await r.json();
-      } else if (row.service === 'linear') {
-        const r = await fetch('https://api.linear.app/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: token }, body: JSON.stringify({ query: '{ viewer { id name } }' }) });
-        const j = await r.json();
-        if (j.errors) throw new Error(j.errors[0]?.message || 'Linear auth failed');
-        detail = j.data?.viewer || {};
-      } else {
-        throw new Error(`${connectorDef(row.service)?.name} live verification is not implemented yet — credentials are stored encrypted, but status stays "untested" until its API client ships. No fake "connected" state is shown.`);
-      }
-    }
-    q.run(`UPDATE connectors SET status='connected', last_error='', meta_json=?, updated_at=datetime('now') WHERE id=?`, json({ verified_at: new Date().toISOString(), detail }), row.id);
+    const detail = await verifyConnector(row.service, token, meta);
+    const nextMeta = { ...meta, verified_at: new Date().toISOString(), detail };
+    q.run(`UPDATE connectors SET status='connected', last_error='', meta_json=?, updated_at=datetime('now') WHERE id=?`, json(nextMeta), row.id);
     audit(req.user.id, 'connector.test_ok', row.service, '', req);
     res.json({ ok: true, detail });
   } catch (e) {
     q.run(`UPDATE connectors SET status='error', last_error=?, updated_at=datetime('now') WHERE id=?`, e.message.slice(0, 500), row.id);
+    res.status(400).json({ ok: false, error: e.message });
+  }
+});
+app.post('/api/connectors/:id/trigger', authRequired, rateLimit(60 * 1000, 30, 'webhook'), async (req, res) => {
+  const row = q.get('SELECT * FROM connectors WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  if (!row) return res.status(404).json({ error: 'Connector not found.' });
+  if (row.service !== 'custom-webhook') return res.status(400).json({ error: 'Trigger is only available for Custom Webhook integrations.' });
+  const meta = safeParse(row.meta_json, {});
+  const secret = decryptOrNull(row.enc_credentials) || '';
+  if (!meta.webhookUrl) return res.status(400).json({ error: 'No webhook URL configured.' });
+  try {
+    const result = await sendWebhook(meta.webhookUrl, secret, {
+      event: String(req.body?.event || 'app.test').slice(0, 80),
+      message: String(req.body?.message || 'Test event sent from Multi-AI Platform.').slice(0, 500),
+      user: req.user.email
+    });
+    audit(req.user.id, 'connector.webhook_sent', row.label, String(result.status), req);
+    res.json({ ok: true, result });
+  } catch (e) {
     res.status(400).json({ ok: false, error: e.message });
   }
 });
@@ -675,6 +781,17 @@ app.get('/api/github/commits', authRequired, async (req, res) => {
 app.get('/api/github/actions', authRequired, async (req, res) => {
   const c = githubConnector(req, res); if (!c) return;
   try { res.json({ runs: await github.actions(decryptOrNull(c.enc_credentials), req.query.repo) }); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/github/actions/rerun', authRequired, async (req, res) => {
+  const c = githubConnector(req, res); if (!c) return;
+  if (c.mode === 'read-only') return res.status(403).json({ error: 'This GitHub connector is read-only. Switch it to read-write in Integrations to re-run workflows.' });
+  const { repo, runId } = req.body || {};
+  if (!repo || !runId) return res.status(400).json({ error: 'repo and runId are required.' });
+  try {
+    await github.rerunAction(decryptOrNull(c.enc_credentials), String(repo), String(runId));
+    audit(req.user.id, 'github.actions_rerun', String(repo), String(runId), req);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.post('/api/github/push', authRequired, async (req, res) => {
   const c = githubConnector(req, res); if (!c) return;
@@ -768,8 +885,8 @@ app.get('*', (req, res, next) => {
 });
 
 // ---------- Boot ----------
-const server = app.listen(PORT, () => {
-  console.log(`[multi-ai-platform] v${VERSION} listening on :${PORT}`);
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[multi-ai-platform] v${VERSION} listening on 0.0.0.0:${PORT}`);
   const resumed = recoverInterruptedTasks();
   if (resumed) console.log(`[multi-ai-platform] Recovered ${resumed} interrupted task(s) after restart — resuming from checkpoints.`);
 });

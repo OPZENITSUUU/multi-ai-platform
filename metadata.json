@@ -1,0 +1,5 @@
+{
+  "name": "Multi-AI Platform",
+  "description": "Connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.",
+  "requestFramePermissions": []
+}

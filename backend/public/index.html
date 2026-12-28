@@ -3,68 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#c96442">
+<meta name="theme-color" content="#6366f1">
 <meta name="description" content="Multi-AI Platform — connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
+<meta property="og:title" content="Multi-AI Platform">
+<meta property="og:description" content="Connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
 <title>Multi-AI Platform</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<div id="boot" class="boot"><div class="boot-logo">◆</div><div>Loading Multi-AI Platform…</div></div>
+<!-- Ambient Liquid Glass Bubble Scene -->
+<div class="ambient-scene" aria-hidden="true">
+  <div class="bubble-orb orb-1"></div>
+  <div class="bubble-orb orb-2"></div>
+  <div class="bubble-orb orb-3"></div>
+  <div class="bubble-orb orb-4"></div>
+  <div class="glass-sphere sphere-1"></div>
+  <div class="glass-sphere sphere-2"></div>
+  <div class="glass-sphere sphere-3"></div>
+</div>
 
-<!-- Auth -->
+<!-- Boot Screen -->
+<div id="boot" class="boot">
+  <div class="boot-orb">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+  </div>
+  <div class="boot-text">Preparing Multi-AI Platform…</div>
+</div>
+
+<!-- Auth Screen -->
 <section id="authView" class="auth-wrap hidden">
-  <div class="auth-card">
-    <div class="brand"><span class="brand-mark">◆</span><div><h1>Multi-AI Platform</h1><p>Chat, code &amp; orchestrate many AIs — with automatic handoff when one runs out.</p></div></div>
-    <div class="tabs" role="tablist">
-      <button id="tabLogin" class="tab active" type="button">Sign in</button>
-      <button id="tabRegister" class="tab" type="button">Create account</button>
+  <div class="auth-shell">
+    <div class="auth-showcase glass-surface">
+      <div class="brand-lockup">
+        <div class="brand-bubble">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+        </div>
+        <span class="brand-name">Multi-AI Platform</span>
+      </div>
+      <h1 class="auth-hero-title">Every AI model in one fluid workspace.</h1>
+      <p class="auth-hero-sub">Chat, write production code in Coding Mode, connect external apps, and orchestrate multi-step agents with automatic cross-provider handoff.</p>
+      <div class="auth-highlights">
+        <div class="highlight-item">
+          <div class="highlight-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <div><strong>AI Coding Mode</strong><span>Project-aware code blocks, one-click Apply to Workspace &amp; inline AI assistant.</span></div>
+        </div>
+        <div class="highlight-item">
+          <div class="highlight-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div><strong>Encrypted Server Vault</strong><span>API keys stay AES-256-GCM encrypted on the server and never touch your browser.</span></div>
+        </div>
+        <div class="highlight-item">
+          <div class="highlight-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div><strong>Seamless Failover</strong><span>When one provider hits a limit, tasks checkpoint and continue on the next account.</span></div>
+        </div>
+      </div>
     </div>
-    <form id="authForm" autocomplete="on">
-      <label id="nameField" class="field hidden">Name<input id="authName" type="text" placeholder="Your name" autocomplete="name"></label>
-      <label class="field">Email<input id="authEmail" type="email" required placeholder="you@example.com" autocomplete="email"></label>
-      <label class="field">Password<input id="authPassword" type="password" required minlength="10" placeholder="At least 10 characters" autocomplete="current-password"></label>
-      <div id="authError" class="error-box hidden" role="alert"></div>
-      <button id="authSubmit" class="btn primary big" type="submit">Sign in</button>
-      <p class="hint">First account becomes the admin. API keys are encrypted server-side (AES-256-GCM) and never exposed to the browser.</p>
-    </form>
+
+    <div class="auth-card glass-surface">
+      <div class="auth-card-head">
+        <h2 id="authHeading">Welcome back</h2>
+        <p id="authSub">Sign in to access your AI models, chats, and coding workspace.</p>
+      </div>
+      <div class="segmented" role="tablist">
+        <button id="tabLogin" class="seg-btn active" type="button" role="tab" aria-selected="true">Sign in</button>
+        <button id="tabRegister" class="seg-btn" type="button" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="authForm" autocomplete="on" novalidate>
+        <label id="nameField" class="field hidden">
+          <span>Full name</span>
+          <input id="authName" class="input" type="text" placeholder="Alex Rivera" autocomplete="name">
+        </label>
+        <label class="field">
+          <span>Email address</span>
+          <input id="authEmail" class="input" type="email" required placeholder="you@example.com" autocomplete="email">
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <div class="pw-wrap">
+            <input id="authPassword" class="input" type="password" required placeholder="Enter your password" autocomplete="current-password">
+            <button id="togglePwBtn" class="pw-toggle" type="button" aria-label="Show password" title="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span id="pwHint" class="hint hidden">Use at least 10 characters for your new account password.</span>
+        </label>
+        <div id="authError" class="error-box hidden" role="alert"></div>
+        <button id="authSubmit" class="btn primary big" type="submit">Sign in</button>
+        <p class="hint auth-foot-note">The first registered account automatically becomes the workspace admin.</p>
+      </form>
+    </div>
   </div>
 </section>
 
-<!-- App shell -->
+<!-- App Shell -->
 <div id="appView" class="app-shell hidden">
-  <aside id="sidebar" class="sidebar" aria-label="Primary">
-    <div class="brand small"><span class="brand-mark">◆</span><div><strong>Multi-AI</strong><span id="versionBadge" class="badge">v1.0.0</span></div></div>
+  <aside id="sidebar" class="sidebar glass-surface" aria-label="Primary navigation">
+    <div class="sidebar-brand">
+      <div class="brand-bubble sm">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+      </div>
+      <div class="brand-meta">
+        <strong>Multi-AI</strong>
+        <span id="versionBadge" class="version-text">v1.0.0</span>
+      </div>
+    </div>
+
     <nav id="mainNav" class="nav">
-      <button data-view="dashboard" class="nav-item active">▦ Dashboard</button>
-      <button data-view="chat" class="nav-item">💬 Chat</button>
-      <button data-view="tasks" class="nav-item">⚡ Agent Tasks <span id="taskBadge" class="pill hidden">0 running</span></button>
-      <button data-view="workspace" class="nav-item">⌨️ Coding Workspace</button>
-      <button data-view="providers" class="nav-item">🔑 Providers &amp; Keys</button>
-      <button data-view="integrations" class="nav-item">🧩 Integrations</button>
-      <button data-view="github" class="nav-item">🐙 GitHub</button>
-      <button data-view="updates" class="nav-item">⬆️ Update Center <span id="updateBadge" class="pill hidden">update</span></button>
-      <button data-view="settings" class="nav-item">⚙️ Settings</button>
+      <button data-view="dashboard" class="nav-item active" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button data-view="chat" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>AI Chat</span>
+      </button>
+      <button data-view="workspace" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span>Coding Studio</span>
+      </button>
+      <button data-view="tasks" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>Agent Tasks</span>
+        <span id="taskBadge" class="nav-count hidden">0</span>
+      </button>
+      <div class="nav-divider"></div>
+      <button data-view="providers" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span>Providers</span>
+      </button>
+      <button data-view="integrations" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span>Integrations</span>
+      </button>
+      <button data-view="github" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+        <span>GitHub</span>
+      </button>
+      <button data-view="updates" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+        <span>Updates</span>
+        <span id="updateBadge" class="nav-count hidden">New</span>
+      </button>
+      <button data-view="settings" class="nav-item" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
     </nav>
+
     <div class="sidebar-foot">
-      <div class="user-chip"><div id="userAvatar" class="avatar">U</div><div class="user-meta"><strong id="userName">User</strong><span id="userEmail">—</span></div></div>
-      <div class="row gap">
-        <button id="themeToggle" class="btn ghost" type="button" title="Toggle theme">🌗</button>
-        <button id="logoutBtn" class="btn ghost" type="button">Sign out</button>
+      <div class="user-chip">
+        <div id="userAvatar" class="avatar">U</div>
+        <div class="user-meta">
+          <strong id="userName">User</strong>
+          <span id="userEmail">—</span>
+        </div>
+      </div>
+      <div class="sidebar-actions">
+        <button id="themeToggle" class="btn icon-btn" type="button" title="Toggle light or dark theme" aria-label="Toggle theme">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="logoutBtn" class="btn ghost grow" type="button">Sign out</button>
       </div>
     </div>
   </aside>
   <div id="sidebarScrim" class="scrim hidden"></div>
 
   <main class="main">
-    <header class="topbar">
-      <button id="menuBtn" class="btn ghost only-mobile" type="button" aria-label="Open menu">☰</button>
-      <div><h2 id="viewTitle">Dashboard</h2><p id="viewSub" class="muted">Your multi-AI command center</p></div>
+    <header class="topbar glass-surface">
+      <button id="menuBtn" class="btn icon-btn only-mobile" type="button" aria-label="Open menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="topbar-title-wrap">
+        <h2 id="viewTitle">Dashboard</h2>
+        <p id="viewSub" class="muted">Your multi-AI command center</p>
+      </div>
       <div class="topbar-actions">
-        <button id="quickTaskBtn" class="btn primary" type="button">⚡ New agent task</button>
+        <button id="quickCodingBtn" class="btn soft only-desktop" type="button">Coding Mode</button>
+        <button id="quickTaskBtn" class="btn primary" type="button">New Task</button>
       </div>
     </header>
 
@@ -72,187 +197,351 @@
     <section id="view-dashboard" class="view">
       <div id="dashStats" class="stats-grid"></div>
       <div class="grid-2">
-        <article class="card">
-          <header class="card-head"><h3>Task Monitor</h3><button class="btn small" data-goto="tasks" type="button">Open tasks</button></header>
+        <article class="card glass-surface">
+          <header class="card-head">
+            <h3>Active &amp; Recent Tasks</h3>
+            <button class="btn small soft" data-goto="tasks" type="button">View all</button>
+          </header>
           <div id="dashTasks"><div class="skeleton h-16"></div></div>
         </article>
-        <article class="card">
-          <header class="card-head"><h3>Provider health</h3><button class="btn small" data-goto="providers" type="button">Manage keys</button></header>
+        <article class="card glass-surface">
+          <header class="card-head">
+            <h3>Connected Providers</h3>
+            <button class="btn small soft" data-goto="providers" type="button">Manage keys</button>
+          </header>
           <div id="dashProviders"><div class="skeleton h-16"></div></div>
         </article>
       </div>
-      <article class="card">
-        <header class="card-head"><h3>How automatic handoff works</h3></header>
-        <ol class="steps-explain">
-          <li><strong>Assign</strong> a task to any connected AI (Claude, GPT, Gemini, DeepSeek…).</li>
-          <li>The agent works in <strong>checkpoints</strong> — every step, file change and decision is saved in the database.</li>
-          <li>If it hits a <strong>context limit, quota, billing error or outage</strong>, the platform detects it, writes a structured handoff report, and picks the next provider by your priority.</li>
-          <li>The next AI receives the objective, completed work, changed files and next steps — and <strong>continues from the checkpoint</strong>. No manual restart, no repeated work.</li>
-        </ol>
-        <div class="row gap wrap"><button class="btn primary" data-goto="tasks" type="button">Start a handoff-capable task</button><button class="btn" data-goto="providers" type="button">Connect your AI keys</button></div>
+      <article class="card glass-surface hero-guide">
+        <div class="guide-grid">
+          <div>
+            <h3>Fluid multi-AI workflow</h3>
+            <p class="muted">Switch freely between Chat and Coding Mode, link external apps with live-verified tokens, or let autonomous agents hand off tasks across providers whenever a model hits its limit.</p>
+            <div class="row gap wrap" style="margin-top:16px">
+              <button class="btn primary" id="dashStartCodeBtn" type="button">Launch Coding Mode</button>
+              <button class="btn soft" data-goto="integrations" type="button">Connect an App</button>
+              <button class="btn soft" data-goto="providers" type="button">Add AI Key</button>
+            </div>
+          </div>
+          <ol class="steps-explain">
+            <li><strong>Assign &amp; Plan</strong> — Give any objective to your preferred AI or auto-priority pool.</li>
+            <li><strong>Checkpoint Continuously</strong> — Steps, discoveries, and file edits persist automatically.</li>
+            <li><strong>Automatic Handoff</strong> — Quota, billing, or context limits trigger seamless failover to the next model.</li>
+            <li><strong>Continue Without Restart</strong> — The next AI picks up directly from the last saved checkpoint.</li>
+          </ol>
+        </div>
       </article>
     </section>
 
-    <!-- Chat -->
+    <!-- Chat + Coding Mode -->
     <section id="view-chat" class="view hidden">
       <div class="chat-layout">
-        <aside class="card chat-list">
-          <header class="card-head"><h3>Conversations</h3><button id="newConvBtn" class="btn small primary" type="button">+ New</button></header>
-          <input id="convSearch" class="input" type="search" placeholder="Search chats…" aria-label="Search conversations">
+        <aside class="card glass-surface chat-list">
+          <header class="card-head">
+            <h3>Sessions</h3>
+            <button id="newConvBtn" class="btn small primary" type="button">+ New</button>
+          </header>
+          <input id="convSearch" class="input" type="search" placeholder="Search conversations…" aria-label="Search conversations">
           <div id="convList" class="conv-list"><div class="skeleton h-12"></div></div>
         </aside>
-        <article class="card chat-main">
+
+        <article class="card glass-surface chat-main">
           <header class="chat-head">
-            <div class="grow">
-              <select id="chatAccount" class="input" aria-label="Provider account"></select>
-              <select id="chatModel" class="input" aria-label="Model"></select>
+            <div class="segmented compact" role="tablist" aria-label="Assistant mode">
+              <button id="modeChatBtn" class="seg-btn active" type="button" data-chat-mode="chat">Chat</button>
+              <button id="modeCodingBtn" class="seg-btn" type="button" data-chat-mode="coding">Coding</button>
             </div>
-            <button id="chatBranchBtn" class="btn small" type="button">⑂ Branch</button>
-            <a id="chatExportBtn" class="btn small" href="#" download>⬇ Export</a>
-            <button id="chatDeleteBtn" class="btn small danger" type="button">Delete</button>
+            <div class="chat-selectors">
+              <select id="chatAccount" class="input compact" aria-label="Provider account"></select>
+              <select id="chatModel" class="input compact" aria-label="Model"></select>
+            </div>
+            <div class="chat-head-actions">
+              <button id="chatBranchBtn" class="btn small soft" type="button" title="Branch conversation">Branch</button>
+              <button id="chatExportBtn" class="btn small soft" type="button" title="Export as Markdown">Export</button>
+              <button id="chatDeleteBtn" class="btn small danger-soft" type="button">Delete</button>
+            </div>
           </header>
+
+          <!-- Coding Mode Context Bar -->
+          <div id="codingModeBar" class="coding-bar hidden">
+            <div class="coding-bar-row">
+              <label class="inline-field">
+                <span>Stack</span>
+                <select id="codingLang" class="input compact">
+                  <option value="auto">Auto-detect</option>
+                  <option value="JavaScript">JavaScript</option>
+                  <option value="TypeScript">TypeScript</option>
+                  <option value="Python">Python</option>
+                  <option value="HTML/CSS">HTML / CSS</option>
+                  <option value="React">React</option>
+                  <option value="Node.js / Express">Node.js</option>
+                  <option value="Kotlin">Kotlin</option>
+                  <option value="SQL">SQL</option>
+                  <option value="Go">Go</option>
+                  <option value="Rust">Rust</option>
+                </select>
+              </label>
+              <label class="inline-field grow">
+                <span>Workspace Project</span>
+                <select id="codingProject" class="input compact"><option value="">No project linked</option></select>
+              </label>
+            </div>
+            <div class="quick-prompts">
+              <button type="button" class="chip-btn" data-quick-prompt="Build a clean, complete starter module for: ">Build module</button>
+              <button type="button" class="chip-btn" data-quick-prompt="Debug this code and return the fixed version: ">Fix bug</button>
+              <button type="button" class="chip-btn" data-quick-prompt="Refactor this code for clarity, performance, and security: ">Refactor</button>
+              <button type="button" class="chip-btn" data-quick-prompt="Write comprehensive unit tests for: ">Add tests</button>
+            </div>
+          </div>
+
           <div id="chatMessages" class="messages" aria-live="polite">
-            <div class="empty-state"><div class="empty-icon">💬</div><h3>Start a conversation</h3><p>Pick a provider and model above, then type below. If that provider fails, chat automatically fails over to your next connected account.</p></div>
+            <div class="empty-state">
+              <h3>Start a conversation</h3>
+              <p>Pick a provider above or switch to Coding Mode for structured, project-aware code generation with one-click Apply to Workspace.</p>
+            </div>
           </div>
           <div id="chatError" class="error-box hidden" role="alert"></div>
+
           <form id="chatForm" class="chat-form">
-            <div class="row gap grow">
-              <input id="chatTemp" class="input narrow" type="number" min="0" max="2" step="0.1" value="0.7" aria-label="Temperature" title="Temperature">
-              <input id="chatMaxTokens" class="input narrow" type="number" min="256" max="32000" step="256" value="4096" aria-label="Max tokens" title="Max output tokens">
+            <div class="composer-row">
+              <label class="btn icon-btn soft file-btn" title="Attach a text or code file" aria-label="Attach file">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                <input id="chatFile" type="file" accept=".txt,.md,.js,.ts,.tsx,.jsx,.py,.json,.csv,.log,.html,.css,.kt,.java,.go,.rs,.sql" class="hidden">
+              </label>
+              <textarea id="chatInput" class="input composer-input" rows="1" placeholder="Message your AI… (Enter to send, Shift+Enter for new line)" aria-label="Message"></textarea>
+              <button id="chatSendBtn" class="btn primary send-btn" type="submit">Send</button>
             </div>
-            <label class="btn file-btn" title="Attach a text file">📎<input id="chatFile" type="file" accept=".txt,.md,.js,.ts,.py,.json,.csv,.log" class="hidden"></label>
-            <input id="chatInput" class="input grow" type="text" placeholder="Message your AI…  (Enter to send)" autocomplete="off" aria-label="Message">
-            <button id="chatSendBtn" class="btn primary" type="submit">Send</button>
+            <div class="composer-meta">
+              <span id="chatAttachHint" class="hint"></span>
+              <div class="composer-params">
+                <label class="mini-param">Temp <input id="chatTemp" class="input mini" type="number" min="0" max="2" step="0.1" value="0.7" aria-label="Temperature"></label>
+                <label class="mini-param">Tokens <input id="chatMaxTokens" class="input mini" type="number" min="256" max="32000" step="256" value="4096" aria-label="Max output tokens"></label>
+              </div>
+            </div>
           </form>
-          <p class="hint" id="chatAttachHint"></p>
         </article>
       </div>
+    </section>
+
+    <!-- Coding Studio (Workspace + Built-in AI Coding Assistant) -->
+    <section id="view-workspace" class="view hidden">
+      <article class="card glass-surface studio-card">
+        <header class="card-head studio-head">
+          <div class="row gap wrap grow">
+            <select id="wsProject" class="input compact" aria-label="Project"></select>
+            <button id="wsNewProjectBtn" class="btn small soft" type="button">+ Project</button>
+            <button id="wsNewFileBtn" class="btn small soft" type="button">+ File</button>
+            <button id="wsSaveBtn" class="btn small primary" type="button">Save</button>
+            <button id="wsCheckBtn" class="btn small soft" type="button">Static Check</button>
+            <button id="wsDownloadBtn" class="btn small soft" type="button">Export JSON</button>
+          </div>
+          <button id="wsToggleAiBtn" class="btn small primary-outline" type="button">AI Assistant</button>
+        </header>
+
+        <div id="wsStudioLayout" class="ws-studio-layout">
+          <aside class="ws-files">
+            <div class="ws-files-head">Files</div>
+            <div id="wsFileList"><p class="muted pad">No project selected.</p></div>
+          </aside>
+
+          <div class="ws-editor">
+            <div class="ws-editor-bar">
+              <input id="wsFilePath" class="input compact grow mono" placeholder="src/index.js" aria-label="File path">
+              <span id="wsStats" class="hint mono nowrap">0 lines</span>
+              <button id="wsUndoBtn" class="btn small soft hidden" type="button">Undo AI edit</button>
+              <button id="wsDeleteFileBtn" class="btn small danger-soft" type="button">Delete</button>
+            </div>
+            <textarea id="wsEditor" class="code-editor mono" spellcheck="false" placeholder="// Select or create a file to start coding. Use the AI Assistant on the right to generate, fix, or refactor code directly in this file."></textarea>
+            <div id="wsCheckOut" class="check-out"></div>
+          </div>
+
+          <aside id="wsAiPanel" class="ws-ai-panel">
+            <div class="ws-ai-head">
+              <strong>AI Coding Assistant</strong>
+              <span class="hint">Uses your active file as context</span>
+            </div>
+            <select id="wsAiAccount" class="input compact" aria-label="AI account"></select>
+            <div class="quick-prompts compact-chips">
+              <button type="button" class="chip-btn" data-ws-preset="Write clean, complete code for this file based on the request below.">Write</button>
+              <button type="button" class="chip-btn" data-ws-preset="Find and fix bugs in the open file and return the complete corrected file.">Fix Bugs</button>
+              <button type="button" class="chip-btn" data-ws-preset="Refactor the open file for clarity, modularity, and best practices.">Refactor</button>
+              <button type="button" class="chip-btn" data-ws-preset="Explain what this file does step by step, concisely.">Explain</button>
+              <button type="button" class="chip-btn" data-ws-preset="Write clean unit tests for the open file.">Tests</button>
+              <button type="button" class="chip-btn" data-ws-preset="Review this code for security, edge cases, and performance issues.">Review</button>
+            </div>
+            <textarea id="wsAiPrompt" class="input" rows="3" placeholder="Ask AI to write, fix, refactor, or explain this file…"></textarea>
+            <button id="wsAiRunBtn" class="btn primary" type="button">Run in Coding Mode</button>
+            <div id="wsAiError" class="error-box hidden" role="alert"></div>
+            <div id="wsAiOutput" class="ws-ai-output">
+              <p class="hint">Responses appear here with one-click Apply to Editor or Save as New File.</p>
+            </div>
+          </aside>
+        </div>
+        <p class="hint" style="margin-top:12px">Safety note: untrusted code is never executed on this server. Static Check performs safe pattern &amp; syntax balance checks only.</p>
+      </article>
     </section>
 
     <!-- Tasks -->
     <section id="view-tasks" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>New orchestrated task</h3><span class="muted">Planner → coding → testing agents, with automatic cross-provider handoff</span></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>New orchestrated task</h3>
+          <span class="muted">Planner, coding, and testing agents with automatic cross-provider handoff</span>
+        </header>
         <form id="taskForm" class="form-grid">
-          <label class="field span2">Task title / objective<input id="taskTitle" class="input" required placeholder="e.g. Build a REST API for notes with auth and tests"></label>
-          <label class="field span2">Instructions<textarea id="taskInstructions" class="input" rows="3" placeholder="Constraints, tech stack, acceptance criteria…"></textarea></label>
-          <label class="field">Project (optional)<select id="taskProject" class="input"><option value="">— No project (files in task only) —</option></select></label>
-          <label class="field">Preferred provider<select id="taskProvider" class="input"><option value="">Auto (by priority)</option></select></label>
-          <label class="field">Max cost (USD)<input id="taskMaxCost" class="input" type="number" min="0.1" step="0.1" value="5"></label>
-          <label class="field">Max tokens<input id="taskMaxTokens" class="input" type="number" min="10000" step="10000" value="200000"></label>
-          <label class="field">Max handoffs<input id="taskMaxHandoffs" class="input" type="number" min="0" max="50" value="10"></label>
-          <label class="check"><input id="taskFailover" type="checkbox" checked> Automatic failover / handoff</label>
-          <div class="row gap span2"><button class="btn primary" type="submit">⚡ Create &amp; run task</button><span class="hint">The task never silently exceeds your budget. If no provider is eligible it pauses safely with an explanation.</span></div>
+          <label class="field span2"><span>Objective</span><input id="taskTitle" class="input" required placeholder="e.g. Build a REST API for notes with authentication and tests"></label>
+          <label class="field span2"><span>Instructions</span><textarea id="taskInstructions" class="input" rows="3" placeholder="Tech stack, constraints, and acceptance criteria…"></textarea></label>
+          <label class="field"><span>Project (optional)</span><select id="taskProject" class="input"><option value="">No project (task log only)</option></select></label>
+          <label class="field"><span>Preferred provider</span><select id="taskProvider" class="input"><option value="">Auto (by priority)</option></select></label>
+          <label class="field"><span>Max cost (USD)</span><input id="taskMaxCost" class="input tabular" type="number" min="0.1" step="0.1" value="5"></label>
+          <label class="field"><span>Max tokens</span><input id="taskMaxTokens" class="input tabular" type="number" min="10000" step="10000" value="200000"></label>
+          <label class="field"><span>Max handoffs</span><input id="taskMaxHandoffs" class="input tabular" type="number" min="0" max="50" value="10"></label>
+          <label class="check"><input id="taskFailover" type="checkbox" checked><span>Automatic failover &amp; handoff</span></label>
+          <div class="row gap wrap span2">
+            <button class="btn primary" type="submit">Create &amp; run task</button>
+            <span class="hint">Tasks never exceed your budget and pause cleanly with saved checkpoints if no provider is eligible.</span>
+          </div>
         </form>
       </article>
       <div id="taskList" class="task-list"><div class="skeleton h-24"></div></div>
-      <article class="card hidden" id="taskDetailCard">
-        <header class="card-head"><h3 id="taskDetailTitle">Task detail</h3><div class="row gap"><button id="taskResumeBtn" class="btn small primary" type="button">▶ Resume / Run</button><button id="taskCancelBtn" class="btn small danger" type="button">■ Cancel</button><button id="taskCloseDetail" class="btn small ghost" type="button">✕</button></div></header>
-        <div id="taskDetail"></div>
-      </article>
-    </section>
-
-    <!-- Workspace -->
-    <section id="view-workspace" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>Coding workspace</h3>
-          <div class="row gap wrap">
-            <select id="wsProject" class="input" aria-label="Project"></select>
-            <button id="wsNewProjectBtn" class="btn small" type="button">+ Project</button>
-            <button id="wsNewFileBtn" class="btn small" type="button">+ File</button>
-            <button id="wsSaveBtn" class="btn small primary" type="button">Save file</button>
-            <button id="wsCheckBtn" class="btn small" type="button">Static check</button>
-            <a id="wsDownloadBtn" class="btn small" href="#" download>⬇ Download project</a>
+      <article class="card glass-surface hidden" id="taskDetailCard">
+        <header class="card-head">
+          <h3 id="taskDetailTitle">Task detail</h3>
+          <div class="row gap">
+            <button id="taskResumeBtn" class="btn small primary" type="button">Resume</button>
+            <button id="taskCancelBtn" class="btn small danger-soft" type="button">Cancel</button>
+            <button id="taskCloseDetail" class="btn small soft" type="button" aria-label="Close">Close</button>
           </div>
         </header>
-        <div class="ws-layout">
-          <aside class="ws-files"><div id="wsFileList"><p class="muted pad">No project selected.</p></div></aside>
-          <div class="ws-editor">
-            <div class="row gap"><input id="wsFilePath" class="input grow mono" placeholder="path/to/file.js" aria-label="File path"><button id="wsDeleteFileBtn" class="btn small danger" type="button">Delete</button></div>
-            <textarea id="wsEditor" class="code-editor mono" spellcheck="false" placeholder="// Select or create a file, then edit here. Agent tasks write files here too — hand off between AIs without losing code."></textarea>
-            <div id="wsCheckOut" class="check-out"></div>
-          </div>
-        </div>
-        <p class="hint">Safety: untrusted code is <strong>never executed</strong> on this server. “Static check” runs safe lint-style checks only. Run builds/tests in your own sandbox or GitHub Actions.</p>
+        <div id="taskDetail"></div>
       </article>
     </section>
 
     <!-- Providers -->
     <section id="view-providers" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>Connected AI accounts</h3><span class="muted">Keys are encrypted with AES-256-GCM on the server and masked here. Multiple accounts per provider are supported.</span></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Connected AI accounts</h3>
+          <span class="muted">Keys are encrypted with AES-256-GCM on the server and masked in the UI</span>
+        </header>
         <div id="providerList"><div class="skeleton h-16"></div></div>
       </article>
-      <article class="card">
-        <header class="card-head"><h3>➕ Add third-party API key</h3><span class="muted">Apni pasand ka naam do, provider chuno, key paste karo — key server par encrypted save hogi, naam har jagah (chat, tasks) dikhega.</span></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Add AI provider key</h3>
+          <span class="muted">Connect OpenAI, Anthropic, Google Gemini, DeepSeek, Groq, Ollama, or any OpenAI-compatible API</span>
+        </header>
         <form id="providerForm" class="form-grid">
-          <label class="field span2">🏷️ Key ka naam (Name) — *<input id="provLabel" class="input" required maxlength="100" placeholder="e.g. Mera OpenAI, Office Claude, Backup Groq…" autocomplete="off"><span class="hint">Ye naam is key ki pehchan hai. Baad me kabhi bhi rename kar sakte ho. Naam na do to provider ka naam auto-use hoga.</span></label>
-          <label class="field">Provider (third-party service)<select id="provType" class="input"></select></label>
-          <label class="field">Priority (lower = pehle try hoga)<input id="provPriority" class="input" type="number" value="10"></label>
-          <label class="field span2">🔑 API key<input id="provKey" class="input" type="password" placeholder="sk-… paste karo (browser me kabhi save nahi hoti)" autocomplete="off"><span class="hint" id="provKeyHint"></span></label>
-          <label class="field">Default model (optional)<input id="provModel" class="input mono" placeholder="Leave blank for provider default"></label>
-          <label class="field">Base URL (custom / override)<input id="provBaseUrl" class="input mono" placeholder="https://api.example.com/v1"></label>
-          <label class="check"><input id="provEnabled" type="checkbox" checked> Enabled (abhi use ke liye on rakho)</label>
-          <label class="check"><input id="provTestAfterAdd" type="checkbox" checked> Add karte hi connection test karo</label>
-          <div class="row gap span2"><button class="btn primary" type="submit">➕ Add API key</button><button id="provTestDraftBtn" class="btn" type="button">Save karke test karo</button></div>
+          <label class="field span2"><span>Account name</span><input id="provLabel" class="input" required maxlength="100" placeholder="e.g. Personal OpenAI, Work Claude, Backup Groq" autocomplete="off"></label>
+          <label class="field"><span>Provider</span><select id="provType" class="input"></select></label>
+          <label class="field"><span>Priority (lower runs first)</span><input id="provPriority" class="input tabular" type="number" value="10"></label>
+          <label class="field span2"><span>API key</span><input id="provKey" class="input" type="password" placeholder="Paste API key (stored encrypted on the server)" autocomplete="off"><span class="hint" id="provKeyHint"></span></label>
+          <label class="field"><span>Default model (optional)</span><input id="provModel" class="input mono" placeholder="Leave blank for provider default"></label>
+          <label class="field"><span>Base URL (optional override)</span><input id="provBaseUrl" class="input mono" placeholder="https://api.example.com/v1"></label>
+          <label class="check"><input id="provEnabled" type="checkbox" checked><span>Enabled immediately</span></label>
+          <label class="check"><input id="provTestAfterAdd" type="checkbox" checked><span>Verify connection after saving</span></label>
+          <div class="row gap wrap span2">
+            <button class="btn primary" type="submit">Add API key</button>
+            <button id="provTestDraftBtn" class="btn soft" type="button">Save &amp; test now</button>
+          </div>
           <p id="providerFormError" class="error-box hidden span2" role="alert"></p>
-          <p id="providerFormOk" class="span2" style="color:var(--ok);font-weight:600"></p>
+          <p id="providerFormOk" class="ok-box hidden span2"></p>
         </form>
       </article>
-      <article class="card">
-        <header class="card-head"><h3>Usage &amp; cost</h3><button id="refreshUsageBtn" class="btn small" type="button">Refresh</button></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Usage &amp; estimated cost</h3>
+          <button id="refreshUsageBtn" class="btn small soft" type="button">Refresh</button>
+        </header>
         <div id="usageBox"><div class="skeleton h-12"></div></div>
       </article>
     </section>
 
     <!-- Integrations -->
     <section id="view-integrations" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>Integrations marketplace</h3><span class="muted">GitHub is fully implemented. Others store encrypted tokens and verify honestly — nothing shows “connected” without a live API check.</span></header>
-        <input id="connectorSearch" class="input" type="search" placeholder="Search integrations…" aria-label="Search integrations">
+      <!-- External / Mobile App Integration Card -->
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Connect this app externally</h3>
+          <span class="muted">Generate revocable API tokens for the Android app, scripts, CI pipelines, or custom clients</span>
+        </header>
+        <div class="endpoint-box">
+          <div class="grow">
+            <div class="hint">Server base URL</div>
+            <code id="serverBaseUrl" class="mono endpoint-url">—</code>
+          </div>
+          <button id="copyBaseUrlBtn" class="btn small soft" type="button">Copy URL</button>
+          <button id="newApiTokenBtn" class="btn small primary" type="button">Generate app token</button>
+        </div>
+        <div id="apiTokenList" style="margin-top:14px"><p class="hint">No external app tokens created yet.</p></div>
+        <p class="hint" style="margin-top:10px">Authenticate external requests with <code class="mono">Authorization: Bearer mai_…</code> on <code class="mono">/api/chat</code>, <code class="mono">/api/tasks</code>, <code class="mono">/api/projects</code>, and <code class="mono">/api/providers</code>.</p>
+      </article>
+
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>App &amp; service marketplace</h3>
+          <span class="muted">Connected only after a live API check succeeds</span>
+        </header>
+        <div class="integration-toolbar">
+          <input id="connectorSearch" class="input grow" type="search" placeholder="Search apps &amp; services…" aria-label="Search integrations">
+          <div id="connCategoryTabs" class="segmented scroll-seg" role="tablist" aria-label="Integration categories">
+            <button type="button" class="seg-btn active" data-conn-cat="all">All</button>
+            <button type="button" class="seg-btn" data-conn-cat="Development">Dev</button>
+            <button type="button" class="seg-btn" data-conn-cat="Productivity">Productivity</button>
+            <button type="button" class="seg-btn" data-conn-cat="Project Management">Planning</button>
+            <button type="button" class="seg-btn" data-conn-cat="Design &amp; Storage">Storage</button>
+            <button type="button" class="seg-btn" data-conn-cat="Webhooks &amp; Apps">Webhooks</button>
+          </div>
+        </div>
         <div id="connectorGrid" class="connector-grid"><div class="skeleton h-24"></div></div>
       </article>
-      <article class="card">
+
+      <article class="card glass-surface" id="connectorFormCard">
         <header class="card-head"><h3>Connect a service</h3></header>
         <form id="connectorForm" class="form-grid">
-          <label class="field">Service<select id="connService" class="input"></select></label>
-          <label class="field">Label<input id="connLabel" class="input" placeholder="e.g. Personal GitHub"></label>
-          <label class="field span2">Access token<input id="connToken" class="input" type="password" placeholder="Paste token (never your password)" autocomplete="off"><span class="hint" id="connHint"></span></label>
-          <label class="field">Access mode<select id="connMode" class="input"><option value="read-write">Read + write</option><option value="read-only">Read-only</option></select></label>
-          <label class="field">Scopes (optional)<input id="connScopes" class="input mono" placeholder="repo, workflow, read:user"></label>
-          <div class="span2"><button class="btn primary" type="submit">Connect securely</button></div>
+          <label class="field"><span>Service</span><select id="connService" class="input"></select></label>
+          <label class="field"><span>Label</span><input id="connLabel" class="input" placeholder="e.g. Personal GitHub, Slack Alerts"></label>
+          <label id="connWebhookField" class="field span2 hidden"><span>Webhook URL (HTTPS)</span><input id="connWebhookUrl" class="input mono" type="url" placeholder="https://example.com/webhooks/multi-ai"></label>
+          <label class="field span2"><span id="connTokenLabel">Access token</span><input id="connToken" class="input" type="password" placeholder="Paste access token (encrypted on the server)" autocomplete="off"><span class="hint" id="connHint"></span></label>
+          <label class="field"><span>Access mode</span><select id="connMode" class="input"><option value="read-write">Read &amp; write</option><option value="read-only">Read-only</option></select></label>
+          <label class="field"><span>Scopes (optional)</span><input id="connScopes" class="input mono" placeholder="repo, workflow, read:user"></label>
+          <div class="span2"><button class="btn primary" type="submit">Save connection</button></div>
         </form>
       </article>
-      <article class="card">
-        <header class="card-head"><h3>Your connections</h3></header>
+
+      <article class="card glass-surface">
+        <header class="card-head"><h3>Your active connections</h3></header>
         <div id="connectorList"><div class="skeleton h-16"></div></div>
       </article>
     </section>
 
     <!-- GitHub -->
     <section id="view-github" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>GitHub workspace</h3><span class="muted">Requires a GitHub connector (Integrations). Pushes need read-write mode + explicit approval and never target main/master directly.</span></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>GitHub workspace</h3>
+          <span class="muted">Requires a GitHub connector from Integrations. Import files into Coding Studio or open pull requests.</span>
+        </header>
         <div class="row gap wrap">
           <select id="ghRepo" class="input grow" aria-label="Repository"><option value="">Load repositories…</option></select>
-          <button id="ghLoadBtn" class="btn" type="button">⟳ Load repos</button>
-          <button id="ghTreeBtn" class="btn" type="button">🌲 Tree</button>
-          <button id="ghIssuesBtn" class="btn" type="button">Issues</button>
-          <button id="ghCommitsBtn" class="btn" type="button">Commits</button>
-          <button id="ghActionsBtn" class="btn" type="button">Actions / CI</button>
+          <button id="ghLoadBtn" class="btn soft" type="button">Load repos</button>
+          <button id="ghTreeBtn" class="btn soft" type="button">Files</button>
+          <button id="ghIssuesBtn" class="btn soft" type="button">Issues</button>
+          <button id="ghCommitsBtn" class="btn soft" type="button">Commits</button>
+          <button id="ghActionsBtn" class="btn soft" type="button">Actions / CI</button>
         </div>
-        <div id="ghOut" class="gh-out"><p class="muted pad">Select a repository to inspect files, issues, commits and CI runs.</p></div>
+        <div id="ghOut" class="gh-out"><p class="muted pad">Select a repository to inspect files, issues, commits, and CI runs.</p></div>
       </article>
-      <article class="card">
-        <header class="card-head"><h3>Push project files &amp; open PR</h3></header>
+      <article class="card glass-surface">
+        <header class="card-head"><h3>Push project files &amp; open pull request</h3></header>
         <form id="ghPushForm" class="form-grid">
-          <label class="field">Project<select id="ghProject" class="input"></select></label>
-          <label class="field">Feature branch<input id="ghBranch" class="input mono" placeholder="ai/feature-name"></label>
-          <label class="field">Base branch<input id="ghBase" class="input mono" value="main"></label>
-          <label class="field span2">Pull request title<input id="ghPrTitle" class="input" placeholder="e.g. Add notes API"></label>
-          <label class="field span2">Pull request body<textarea id="ghPrBody" class="input" rows="2"></textarea></label>
-          <label class="check span2"><input id="ghApprove" type="checkbox"> I approve pushing these files to the feature branch and opening the pull request.</label>
-          <div class="span2"><button class="btn primary" type="submit">Create branch, push files &amp; open PR</button></div>
+          <label class="field"><span>Workspace project</span><select id="ghProject" class="input"></select></label>
+          <label class="field"><span>Feature branch</span><input id="ghBranch" class="input mono" placeholder="ai/feature-name"></label>
+          <label class="field"><span>Base branch</span><input id="ghBase" class="input mono" value="main"></label>
+          <label class="field span2"><span>Pull request title</span><input id="ghPrTitle" class="input" placeholder="e.g. Add authentication routes"></label>
+          <label class="field span2"><span>Pull request body</span><textarea id="ghPrBody" class="input" rows="2"></textarea></label>
+          <label class="check span2"><input id="ghApprove" type="checkbox"><span>I approve pushing these files to the feature branch and opening the pull request.</span></label>
+          <div class="span2"><button class="btn primary" type="submit">Create branch, push &amp; open PR</button></div>
           <p id="ghPushError" class="error-box hidden span2" role="alert"></p>
         </form>
       </article>
@@ -260,16 +549,19 @@
 
     <!-- Updates -->
     <section id="view-updates" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>Update Center</h3><button id="checkUpdatesBtn" class="btn small" type="button">Check for updates</button></header>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Update Center</h3>
+          <button id="checkUpdatesBtn" class="btn small soft" type="button">Check for updates</button>
+        </header>
         <div id="updateBox"><div class="skeleton h-16"></div></div>
       </article>
-      <article class="card" id="adminReleaseCard">
+      <article class="card glass-surface" id="adminReleaseCard">
         <header class="card-head"><h3>Publish a release (admin)</h3></header>
         <form id="releaseForm" class="form-grid">
-          <label class="field">Version<input id="relVersion" class="input mono" placeholder="1.1.0" required></label>
-          <label class="check"><input id="relMandatory" type="checkbox"> Mandatory security update</label>
-          <label class="field span2">Release notes<textarea id="relNotes" class="input" rows="3"></textarea></label>
+          <label class="field"><span>Version</span><input id="relVersion" class="input mono" placeholder="1.1.0" required></label>
+          <label class="check"><input id="relMandatory" type="checkbox"><span>Mandatory security update</span></label>
+          <label class="field span2"><span>Release notes</span><textarea id="relNotes" class="input" rows="3"></textarea></label>
           <div class="span2"><button class="btn primary" type="submit">Publish release</button></div>
         </form>
         <div id="releaseList"></div>
@@ -278,42 +570,84 @@
 
     <!-- Settings -->
     <section id="view-settings" class="view hidden">
-      <article class="card">
-        <header class="card-head"><h3>Settings</h3></header>
+      <article class="card glass-surface">
+        <header class="card-head"><h3>Preferences</h3></header>
         <form id="settingsForm" class="form-grid">
-          <label class="field">Default provider preference<select id="setProvider" class="input"><option value="">Auto by priority</option></select></label>
-          <label class="field">Theme<select id="setTheme" class="input"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-          <label class="check"><input id="setFailover" type="checkbox" checked> Allow automatic provider failover in chat</label>
-          <label class="check"><input id="setUpdates" type="checkbox" checked> Notify me about app updates</label>
-          <div class="span2"><button class="btn primary" type="submit">Save settings</button></div>
+          <label class="field"><span>Default provider preference</span><select id="setProvider" class="input"><option value="">Auto by priority</option></select></label>
+          <label class="field"><span>Appearance</span><select id="setTheme" class="input"><option value="light">Liquid Light</option><option value="dark">Midnight Glass</option></select></label>
+          <label class="check"><input id="setFailover" type="checkbox" checked><span>Allow automatic provider failover in chat</span></label>
+          <label class="check"><input id="setUpdates" type="checkbox" checked><span>Notify me about app updates</span></label>
+          <div class="span2"><button class="btn primary" type="submit">Save preferences</button></div>
         </form>
       </article>
-      <article class="card" id="adminCard">
-        <header class="card-head"><h3>Admin</h3></header>
-        <div id="adminBox"><p class="muted pad">Admin-only tools (user list &amp; audit log) appear here for administrators.</p></div>
+      <article class="card glass-surface" id="adminCard">
+        <header class="card-head"><h3>Administration</h3></header>
+        <div id="adminBox"><p class="muted pad">User list and audit log appear here for workspace administrators.</p></div>
       </article>
-      <article class="card">
+      <article class="card glass-surface">
         <header class="card-head"><h3>Keyboard shortcuts</h3></header>
         <ul class="shortcuts">
-          <li><kbd>Ctrl/⌘ K</kbd> Focus chat search / new task</li>
+          <li><kbd>Ctrl/⌘ K</kbd> Jump to AI Chat search</li>
           <li><kbd>Ctrl/⌘ Enter</kbd> Send chat message</li>
-          <li><kbd>1–9</kbd> Switch sections (when not typing)</li>
+          <li><kbd>1–9</kbd> Switch workspace views when not typing</li>
         </ul>
       </article>
     </section>
   </main>
+
+  <!-- Mobile Bottom Navigation Dock -->
+  <nav class="mobile-dock glass-surface only-mobile" aria-label="Quick navigation">
+    <button type="button" class="dock-btn active" data-view="dashboard">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="chat">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="workspace">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>Code</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="tasks">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Tasks</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="integrations">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>Apps</span>
+    </button>
+  </nav>
 </div>
 
-<!-- Update popup -->
+<!-- Update Modal -->
 <div id="updateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
-  <div class="modal-card">
-    <h3 id="updateModalTitle">⬆️ Update available</h3>
+  <div class="modal-card glass-surface">
+    <h3 id="updateModalTitle">Update available</h3>
     <p id="updateModalBody"></p>
-    <div id="updateProgressWrap" class="hidden"><div class="progress"><div id="updateProgressBar" class="progress-bar"></div></div><p id="updateProgressText" class="muted"></p></div>
-    <div class="row gap end">
-      <button id="updateLaterBtn" class="btn" type="button">Later</button>
+    <div id="updateProgressWrap" class="hidden">
+      <div class="progress"><div id="updateProgressBar" class="progress-bar"></div></div>
+      <p id="updateProgressText" class="muted"></p>
+    </div>
+    <div class="row gap end" style="margin-top:16px">
+      <button id="updateLaterBtn" class="btn soft" type="button">Later</button>
       <button id="updateNowBtn" class="btn primary" type="button">Download &amp; Update</button>
     </div>
+  </div>
+</div>
+
+<!-- Reusable Liquid Glass Dialog Modal (replaces native alert/prompt/confirm) -->
+<div id="appDialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+  <div class="modal-card glass-surface">
+    <h3 id="appDialogTitle">Confirm</h3>
+    <p id="appDialogMessage" class="muted"></p>
+    <form id="appDialogForm">
+      <div id="appDialogFields"></div>
+      <div class="row gap end" style="margin-top:18px">
+        <button id="appDialogCancel" class="btn soft" type="button">Cancel</button>
+        <button id="appDialogOk" class="btn primary" type="submit">Confirm</button>
+      </div>
+    </form>
   </div>
 </div>
 

@@ -2,9 +2,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import argon2 from 'argon2';
+import { fileURLToPath } from 'node:url';
+import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 
-const SERVER_DIR = path.dirname(new URL(import.meta.url).pathname);
+const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(SERVER_DIR, '..', 'data');
 
 function loadMasterKey() {
@@ -50,11 +51,11 @@ export function maskSecret(s) {
 }
 
 export async function hashPassword(pw) {
-  return argon2.hash(String(pw), { type: argon2.argon2id, memoryCost: 65536, timeCost: 3, parallelism: 2 });
+  return argon2Hash(String(pw), { algorithm: 2, memoryCost: 65536, timeCost: 3, parallelism: 2 });
 }
 
 export async function verifyPassword(hash, pw) {
-  try { return await argon2.verify(hash, String(pw)); } catch { return false; }
+  try { return await argon2Verify(hash, String(pw)); } catch { return false; }
 }
 
 function b64urlJson(obj) { return Buffer.from(JSON.stringify(obj)).toString('base64url'); }
