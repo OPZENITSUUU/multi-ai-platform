@@ -9,10 +9,10 @@ import kotlinx.serialization.json.JsonObject
 data class UserDto(val id: Int = 0, val email: String = "", val name: String = "", val role: String = "user", @SerialName("created_at") val createdAt: String? = null)
 
 @Serializable
-data class AuthResponse(val user: UserDto? = null, val error: String? = null)
+data class AuthResponse(val user: UserDto? = null, val token: String? = null, val csrf: String? = null, val error: String? = null)
 
 @Serializable
-data class MeResponse(val user: UserDto? = null, val error: String? = null)
+data class MeResponse(val user: UserDto? = null, val csrf: String? = null, val error: String? = null)
 
 @Serializable
 data class HealthResponse(val ok: Boolean = false, val version: String = "", val uptime_s: Int = 0, val time: String = "")

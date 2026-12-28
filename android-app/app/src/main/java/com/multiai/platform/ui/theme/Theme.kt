@@ -14,27 +14,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.multiai.platform.R
 
-// Spec design tokens — warm editorial palette, terracotta primary.
-val PrimaryLight = Color(0xFFC96442)
-val PrimaryDark = Color(0xFFD97757)
-val BgLight = Color(0xFFFAF9F5)
-val CardLight = Color(0xFFF5F4EF)
-val SidebarLight = Color(0xFFF5F4EE)
-val BorderLight = Color(0xFFDAD9D4)
-val FgLight = Color(0xFF3D3929)
-val MutedLight = Color(0xFF6E6D68)
+// Orange Gradient Liquid Glass design tokens — matched to web Sunset Glass & Ember Glass themes.
+val PrimaryLight = Color(0xFFFF6600)
+val PrimaryDark = Color(0xFFFF8C3A)
+val PrimaryDeep = Color(0xFFFF3B24)
+val PrimaryAmber = Color(0xFFFFA73B)
 
-val BgDark = Color(0xFF262624)
-val CardDark = Color(0xFF2C2C2B)
-val SidebarDark = Color(0xFF1F1E1D)
-val BorderDark = Color(0xFF3E3E38)
-val FgDark = Color(0xFFF1F1EF)
-val MutedDark = Color(0xFF9A9A93)
+val BgLight = Color(0xFFFFEEDF)
+val CardLight = Color(0xCCFFF8F1)
+val SidebarLight = Color(0xE6FFF4E9)
+val BorderLight = Color(0x99FFFFFF)
+val FgLight = Color(0xFF221107)
+val MutedLight = Color(0xFF6B3E22)
 
-val Success = Color(0xFF3E8E5A)
-val Warning = Color(0xFFB7791F)
-val ErrorRed = Color(0xFFC0392B)
-val InfoBlue = Color(0xFF3B6EA5)
+val BgDark = Color(0xFF140A05)
+val CardDark = Color(0xCC26140B)
+val SidebarDark = Color(0xE61D0F08)
+val BorderDark = Color(0x38FFC89C)
+val FgDark = Color(0xFFFFF5EC)
+val MutedDark = Color(0xFFD6AD91)
+
+val Success = Color(0xFF0A8751)
+val Warning = Color(0xFFD97706)
+val ErrorRed = Color(0xFFC81E3F)
+val InfoBlue = Color(0xFFFF7A18)
 
 val Outfit = FontFamily(
     Font(R.font.outfit, FontWeight.Normal),
@@ -50,38 +53,38 @@ val GeistMono = FontFamily(
 
 private val LightColors = lightColorScheme(
     primary = PrimaryLight, onPrimary = Color.White,
-    primaryContainer = Color(0xFFF3DDD2), onPrimaryContainer = Color(0xFF4A2113),
-    secondary = Color(0xFF7A6A5F), onSecondary = Color.White,
-    secondaryContainer = CardLight, onSecondaryContainer = FgLight,
-    tertiary = InfoBlue, onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE1ECF5), onTertiaryContainer = Color(0xFF1E3A56),
+    primaryContainer = Color(0xFFFFDCC4), onPrimaryContainer = Color(0xFF4A1900),
+    secondary = Color(0xFFD95B00), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE7D4), onSecondaryContainer = FgLight,
+    tertiary = PrimaryDeep, onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDFD8), onTertiaryContainer = Color(0xFF5A1106),
     background = BgLight, onBackground = FgLight,
     surface = BgLight, onSurface = FgLight,
     surfaceVariant = CardLight, onSurfaceVariant = MutedLight,
     surfaceContainer = CardLight, surfaceContainerHigh = SidebarLight,
-    surfaceContainerHighest = SidebarLight, surfaceContainerLow = Color.White,
-    surfaceContainerLowest = Color.White,
-    outline = BorderLight, outlineVariant = BorderLight,
+    surfaceContainerHighest = SidebarLight, surfaceContainerLow = Color(0xD9FFFBF6),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    outline = Color(0x40C6520C), outlineVariant = BorderLight,
     error = ErrorRed, onError = Color.White,
-    errorContainer = Color(0xFFF9E3DE), onErrorContainer = Color(0xFF5C130B)
+    errorContainer = Color(0xFFFDE2E6), onErrorContainer = Color(0xFF5C101E)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = PrimaryDark, onPrimary = Color(0xFF2B150B),
-    primaryContainer = Color(0xFF5A2E1C), onPrimaryContainer = Color(0xFFF6D9C8),
-    secondary = Color(0xFFB8A89A), onSecondary = Color(0xFF2B2118),
+    primary = PrimaryDark, onPrimary = Color(0xFF2B1000),
+    primaryContainer = Color(0xFF5E2506), onPrimaryContainer = Color(0xFFFFDDC2),
+    secondary = PrimaryAmber, onSecondary = Color(0xFF2B1600),
     secondaryContainer = CardDark, onSecondaryContainer = FgDark,
-    tertiary = Color(0xFF8FB4D9), onTertiary = Color(0xFF12293F),
-    tertiaryContainer = Color(0xFF2C3E50), onTertiaryContainer = Color(0xFFD6E6F5),
+    tertiary = Color(0xFFFF7B63), onTertiary = Color(0xFF3A0A04),
+    tertiaryContainer = Color(0xFF5A1B12), onTertiaryContainer = Color(0xFFFFDCD5),
     background = BgDark, onBackground = FgDark,
     surface = BgDark, onSurface = FgDark,
     surfaceVariant = CardDark, onSurfaceVariant = MutedDark,
     surfaceContainer = CardDark, surfaceContainerHigh = SidebarDark,
-    surfaceContainerHighest = SidebarDark, surfaceContainerLow = Color(0xFF30302E),
+    surfaceContainerHighest = SidebarDark, surfaceContainerLow = Color(0xCC22120A),
     surfaceContainerLowest = SidebarDark,
-    outline = BorderDark, outlineVariant = BorderDark,
-    error = Color(0xFFE08A7B), onError = Color(0xFF3A0E06),
-    errorContainer = Color(0xFF5A2118), onErrorContainer = Color(0xFFF6D9D2)
+    outline = Color(0x45FF9A52), outlineVariant = BorderDark,
+    error = Color(0xFFFB7185), onError = Color(0xFF3A0610),
+    errorContainer = Color(0xFF5C1724), onErrorContainer = Color(0xFFFFD8DE)
 )
 
 private val AppTypography = Typography(

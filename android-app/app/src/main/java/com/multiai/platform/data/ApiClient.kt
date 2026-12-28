@@ -24,7 +24,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-const val DEFAULT_BASE_URL = "https://8080-icg2t60n4luizs5zx36vi-22f96129.sg1.manus.computer"
+const val DEFAULT_BASE_URL = "https://ais-dev-edle6ukop4bane3riq3dij-854170879342.asia-southeast1.run.app"
 
 class ApiException(message: String) : Exception(message)
 
@@ -40,56 +40,93 @@ class SessionStore(context: Context) {
     }.getOrElse { context.getSharedPreferences("multiai_secure_fallback", Context.MODE_PRIVATE) }
 
     fun baseUrl(): String = prefs.getString("base_url", DEFAULT_BASE_URL)?.trimEnd('/') ?: DEFAULT_BASE_URL
-    fun setBaseUrl(url: String) { prefs.edit().putString("base_url", url.trim().trimEnd('/')).apply() }
+    fun setBaseUrl(url: String) {
+        val normalized = url.trim().trimEnd('/')
+        val previous = baseUrl()
+        prefs.edit().putString("base_url", normalized).apply()
+        if (previous != normalized) {
+            clearSession()
+        }
+    }
     fun userEmail(): String = prefs.getString("user_email", "") ?: ""
     fun setUserEmail(v: String) { prefs.edit().putString("user_email", v).apply() }
+    fun authToken(): String = prefs.getString("auth_token", "") ?: ""
+    fun setAuthToken(v: String) { prefs.edit().putString("auth_token", v).apply() }
+    fun csrfToken(): String = prefs.getString("csrf_token", "") ?: ""
+    fun setCsrfToken(v: String) { prefs.edit().putString("csrf_token", v).apply() }
     fun onboarded(): Boolean = prefs.getBoolean("onboarded", false)
     fun setOnboarded(v: Boolean) { prefs.edit().putBoolean("onboarded", v).apply() }
     fun themeMode(): String = prefs.getString("theme_mode", "system") ?: "system"
     fun setThemeMode(v: String) { prefs.edit().putString("theme_mode", v).apply() }
-    fun saveCookies(raw: String) { prefs.edit().putString("cookies", raw).apply() }
-    fun cookies(): String = prefs.getString("cookies", "") ?: ""
-    fun clearSession() { prefs.edit().remove("cookies").remove("user_email").apply() }
+    fun saveCookiesForHost(host: String, raw: String) { prefs.edit().putString("cookies_$host", raw).apply() }
+    fun cookiesForHost(host: String): String = prefs.getString("cookies_$host", "") ?: ""
+    fun clearSession() {
+        val editor = prefs.edit()
+            .remove("auth_token")
+            .remove("csrf_token")
+            .remove("cookies")
+            .remove("user_email")
+        prefs.all.keys.filter { it.startsWith("cookies_") }.forEach { editor.remove(it) }
+        editor.apply()
+    }
 }
 
-class MemoryCookieJar(private val store: SessionStore) : CookieJar {
+class HostScopedCookieJar(private val store: SessionStore) : CookieJar {
     private val jar = mutableMapOf<String, MutableList<Cookie>>()
-    init {
-        val raw = store.cookies()
-        if (raw.isNotBlank()) {
-            raw.split(";").map { it.trim() }.filter { it.contains("=") }.forEach { pair ->
-                val (n, v) = pair.split("=", limit = 2)
-                val cookie = Cookie.Builder().name(n.trim()).value(v.trim()).domain("placeholder.local").path("/").build()
-                jar.getOrPut("placeholder.local") { mutableListOf() }.add(cookie)
+
+    private fun ensureLoaded(host: String): MutableList<Cookie> {
+        return jar.getOrPut(host) {
+            val list = mutableListOf<Cookie>()
+            val raw = store.cookiesForHost(host)
+            if (raw.isNotBlank()) {
+                raw.split(";").map { it.trim() }.filter { it.contains("=") }.forEach { pair ->
+                    val (n, v) = pair.split("=", limit = 2)
+                    runCatching {
+                        Cookie.Builder()
+                            .name(n.trim())
+                            .value(v.trim())
+                            .domain(host)
+                            .path("/")
+                            .build()
+                    }.getOrNull()?.let { list.add(it) }
+                }
             }
+            list
         }
     }
+
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val host = url.host
-        val list = jar.getOrPut(host) { mutableListOf() }
-        cookies.forEach { c -> list.removeAll { it.name == c.name }; list.add(c) }
-        persist()
+        val list = ensureLoaded(host)
+        val now = System.currentTimeMillis()
+        cookies.forEach { c ->
+            list.removeAll { it.name == c.name }
+            if (c.expiresAt > now) {
+                list.add(c)
+            }
+        }
+        val raw = list.joinToString(";") { "${it.name}=${it.value}" }
+        store.saveCookiesForHost(host, raw)
     }
+
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        val out = mutableListOf<Cookie>()
-        jar[url.host]?.let { out.addAll(it) }
-        jar["placeholder.local"]?.filter { c -> url.host == "placeholder.local" || jar[url.host].isNullOrEmpty() }?.let { out.addAll(it) }
-        return out.distinctBy { it.name }
+        val now = System.currentTimeMillis()
+        val list = ensureLoaded(url.host)
+        val active = list.filter { it.expiresAt > now }
+        if (active.size != list.size) {
+            list.clear()
+            list.addAll(active)
+            store.saveCookiesForHost(url.host, list.joinToString(";") { "${it.name}=${it.value}" })
+        }
+        return active.distinctBy { it.name }
     }
-    fun csrfToken(): String? {
-        val all = jar.values.flatten()
-        return all.firstOrNull { it.name == "csrf" }?.value
-    }
-    fun sessionCookie(): String? = jar.values.flatten().firstOrNull { it.name == "session" }?.value
-    fun clear() { jar.clear(); store.saveCookies("") }
-    private fun persist() {
-        val raw = jar.values.flatten().joinToString(";") { "${it.name}=${it.value}" }
-        store.saveCookies(raw)
-    }
+
+    fun csrfToken(host: String): String? = ensureLoaded(host).firstOrNull { it.name == "csrf" }?.value
+    fun clear() { jar.clear() }
 }
 
 class ApiClient(val store: SessionStore) {
-    val cookieJar = MemoryCookieJar(store)
+    val cookieJar = HostScopedCookieJar(store)
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
@@ -125,33 +162,41 @@ class ApiClient(val store: SessionStore) {
         catch (e: IOException) { throw ApiException("Network error: ${e.message ?: "cannot reach server"}. Check server URL and internet.") }
     }
 
-    private fun authed(builder: Request.Builder, method: String): Request.Builder {
+    private fun authed(builder: Request.Builder, path: String): Request.Builder {
         builder.header("Accept", "application/json")
-        cookieJar.csrfToken()?.let { builder.header("X-CSRF-Token", it) }
-        cookieJar.sessionCookie()?.let { builder.header("Cookie", "session=${it}; csrf=${cookieJar.csrfToken() ?: ""}") }
+        builder.header("X-Requested-With", "fetch")
+        val token = store.authToken()
+        if (token.isNotBlank()) {
+            builder.header("Authorization", "Bearer $token")
+        }
+        val host = runCatching { java.net.URI(base() + path).host }.getOrNull() ?: ""
+        val csrf = store.csrfToken().ifBlank { if (host.isNotBlank()) cookieJar.csrfToken(host).orEmpty() else "" }
+        if (csrf.isNotBlank()) {
+            builder.header("X-CSRF-Token", csrf)
+        }
         return builder
     }
 
     suspend fun get(path: String): String {
-        val req = authed(Request.Builder().url(base() + path), "GET").build()
+        val req = authed(Request.Builder().url(base() + path), path).build()
         return execute(req)
     }
 
     suspend fun post(path: String, bodyObj: JsonObject): String {
         val body = json.encodeToString(bodyObj).toRequestBody("application/json".toMediaType())
-        val req = authed(Request.Builder().url(base() + path).post(body), "POST").build()
+        val req = authed(Request.Builder().url(base() + path).post(body), path).build()
         return execute(req)
     }
 
     suspend fun put(path: String, bodyObj: JsonObject): String {
         val body = json.encodeToString(bodyObj).toRequestBody("application/json".toMediaType())
-        val req = authed(Request.Builder().url(base() + path).put(body), "PUT").build()
+        val req = authed(Request.Builder().url(base() + path).put(body), path).build()
         return execute(req)
     }
 
     suspend fun patch(path: String, bodyObj: JsonObject): String {
         val body = json.encodeToString(bodyObj).toRequestBody("application/json".toMediaType())
-        val req = authed(Request.Builder().url(base() + path).patch(body), "PATCH").build()
+        val req = authed(Request.Builder().url(base() + path).patch(body), path).build()
         return execute(req)
     }
 
@@ -160,20 +205,34 @@ class ApiClient(val store: SessionStore) {
         if (bodyObj != null) {
             b.delete(json.encodeToString(bodyObj).toRequestBody("application/json".toMediaType()))
         } else b.delete()
-        return execute(authed(b, "DELETE").build())
+        return execute(authed(b, path).build())
     }
 
     // ---- typed helpers ----
     suspend fun login(email: String, password: String): AuthResponse {
-        val body = buildJsonObject { put("email", email); put("password", password) }
-        return json.decodeFromString<AuthResponse>(post("/api/auth/login", body))
+        val body = buildJsonObject { put("email", email.trim().lowercase()); put("password", password) }
+        val res = json.decodeFromString<AuthResponse>(post("/api/auth/login", body))
+        res.token?.takeIf { it.isNotBlank() }?.let { store.setAuthToken(it) }
+        res.csrf?.takeIf { it.isNotBlank() }?.let { store.setCsrfToken(it) }
+        return res
     }
     suspend fun register(email: String, password: String, name: String): AuthResponse {
-        val body = buildJsonObject { put("email", email); put("password", password); put("name", name) }
-        return json.decodeFromString<AuthResponse>(post("/api/auth/register", body))
+        val body = buildJsonObject { put("email", email.trim().lowercase()); put("password", password); put("name", name.trim()) }
+        val res = json.decodeFromString<AuthResponse>(post("/api/auth/register", body))
+        res.token?.takeIf { it.isNotBlank() }?.let { store.setAuthToken(it) }
+        res.csrf?.takeIf { it.isNotBlank() }?.let { store.setCsrfToken(it) }
+        return res
     }
-    suspend fun me(): MeResponse = json.decodeFromString<MeResponse>(get("/api/auth/me"))
-    suspend fun logout() { runCatching { post("/api/auth/logout", JsonObject(emptyMap())) }; cookieJar.clear(); store.clearSession() }
+    suspend fun me(): MeResponse {
+        val res = json.decodeFromString<MeResponse>(get("/api/auth/me"))
+        res.csrf?.takeIf { it.isNotBlank() }?.let { store.setCsrfToken(it) }
+        return res
+    }
+    suspend fun logout() {
+        runCatching { post("/api/auth/logout", JsonObject(emptyMap())) }
+        cookieJar.clear()
+        store.clearSession()
+    }
     suspend fun health(): HealthResponse = json.decodeFromString<HealthResponse>(get("/api/health"))
     suspend fun meta(): MetaResponse = json.decodeFromString<MetaResponse>(get("/api/meta"))
     suspend fun settings(): SettingsResponse = json.decodeFromString<SettingsResponse>(get("/api/settings"))
@@ -206,28 +265,56 @@ class ApiClient(val store: SessionStore) {
 
     suspend fun conversations(): ConversationsResponse = json.decodeFromString<ConversationsResponse>(get("/api/conversations?limit=100"))
     suspend fun conversation(id: Int): ConversationDetailResponse = json.decodeFromString<ConversationDetailResponse>(get("/api/conversations/$id"))
-    suspend fun createConversation(title: String = "New conversation", provider: String = "", model: String = "", accountId: Int? = null, systemPrompt: String = "", projectId: Int? = null): ConversationResponse {
+    suspend fun createConversation(
+        title: String = "New conversation",
+        provider: String = "",
+        model: String = "",
+        accountId: Int? = null,
+        systemPrompt: String = "",
+        projectId: Int? = null,
+        mode: String = "chat"
+    ): ConversationResponse {
         val body = buildJsonObject {
-            put("title", title); if (provider.isNotBlank()) put("provider", provider)
-            if (model.isNotBlank()) put("model", model); if (accountId != null) put("accountId", accountId)
-            if (systemPrompt.isNotBlank()) put("systemPrompt", systemPrompt); if (projectId != null) put("projectId", projectId)
+            put("title", title)
+            put("mode", mode)
+            if (provider.isNotBlank()) put("provider", provider)
+            if (model.isNotBlank()) put("model", model)
+            if (accountId != null) put("accountId", accountId)
+            if (systemPrompt.isNotBlank()) put("systemPrompt", systemPrompt)
+            if (projectId != null) put("projectId", projectId)
         }
         return json.decodeFromString<ConversationResponse>(post("/api/conversations", body))
     }
-    suspend fun patchConversation(id: Int, title: String? = null, provider: String? = null, model: String? = null, accountId: Int? = null, systemPrompt: String? = null): ConversationResponse {
+    suspend fun patchConversation(id: Int, title: String? = null, provider: String? = null, model: String? = null, accountId: Int? = null, systemPrompt: String? = null, mode: String? = null): ConversationResponse {
         val body = buildJsonObject {
             title?.let { put("title", it) }; provider?.let { put("provider", it) }
             model?.let { put("model", it) }; accountId?.let { put("accountId", it) }
-            systemPrompt?.let { put("systemPrompt", it) }
+            systemPrompt?.let { put("systemPrompt", it) }; mode?.let { put("mode", it) }
         }
         return json.decodeFromString<ConversationResponse>(patch("/api/conversations/$id", body))
     }
     suspend fun deleteConversation(id: Int): OkResponse = json.decodeFromString<OkResponse>(delete("/api/conversations/$id"))
     suspend fun branchConversation(id: Int): ConversationResponse = json.decodeFromString<ConversationResponse>(post("/api/conversations/$id/branch", JsonObject(emptyMap())))
-    suspend fun sendChat(conversationId: Int, content: String, accountId: Int? = null, provider: String? = null, model: String? = null, attachments: List<Pair<String, String>> = emptyList()): ChatResponse {
+    suspend fun sendChat(
+        conversationId: Int,
+        content: String,
+        accountId: Int? = null,
+        provider: String? = null,
+        model: String? = null,
+        attachments: List<Pair<String, String>> = emptyList(),
+        mode: String = "chat",
+        language: String = "",
+        projectId: Int? = null
+    ): ChatResponse {
         val body = buildJsonObject {
-            put("conversationId", conversationId); put("content", content)
-            accountId?.let { put("accountId", it) }; provider?.let { put("provider", it) }; model?.let { put("model", it) }
+            put("conversationId", conversationId)
+            put("content", content)
+            put("mode", mode)
+            if (language.isNotBlank()) put("language", language)
+            projectId?.let { put("projectId", it) }
+            accountId?.let { put("accountId", it) }
+            provider?.let { put("provider", it) }
+            model?.let { put("model", it) }
             if (attachments.isNotEmpty()) putJsonArray("attachments") {
                 attachments.forEach { (n, t) -> add(buildJsonObject { put("name", n); put("text", t) }) }
             }
@@ -307,6 +394,10 @@ class ApiClient(val store: SessionStore) {
         json.decodeFromString<GitHubCommitsResponse>(get("/api/github/commits?repo=${java.net.URLEncoder.encode(repo, "UTF-8")}"))
     suspend fun githubActions(repo: String): GitHubRunsResponse =
         json.decodeFromString<GitHubRunsResponse>(get("/api/github/actions?repo=${java.net.URLEncoder.encode(repo, "UTF-8")}"))
+    suspend fun githubRerunAction(repo: String, runId: Int): OkResponse {
+        val body = buildJsonObject { put("repo", repo); put("runId", runId) }
+        return json.decodeFromString<OkResponse>(post("/api/github/actions/rerun", body))
+    }
     suspend fun githubTree(repo: String): TreeResponse =
         json.decodeFromString<TreeResponse>(get("/api/github/tree?repo=${java.net.URLEncoder.encode(repo, "UTF-8")}"))
 
@@ -318,7 +409,7 @@ class ApiClient(val store: SessionStore) {
     }
 }
 
-/** Lightweight app-wide state (session expiry signal + snackbar-free simple state). */
+/** Lightweight app-wide state (session expiry signal). */
 object AppState {
     private val _sessionExpired = MutableStateFlow(0)
     val sessionExpired: StateFlow<Int> = _sessionExpired

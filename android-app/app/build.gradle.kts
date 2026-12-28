@@ -3,46 +3,84 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
 android {
     namespace = "com.multiai.platform"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.multiai.platform"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
-    signingConfigs {
-        create("release") {
-            val ksProps = mutableMapOf<String, String>()
-            val ksFile = rootProject.file("keystore.properties")
-            if (ksFile.exists()) ksFile.readLines().forEach { line ->
-                val t = line.trim()
-                if (t.isNotEmpty() && !t.startsWith("#") && t.contains("=")) {
-                    val parts = t.split("=", limit = 2)
-                    ksProps[parts[0].trim()] = parts[1].trim()
-                }
+
+    val ksProps = mutableMapOf<String, String>()
+    val ksFile = rootProject.file("keystore.properties")
+    if (ksFile.exists()) {
+        ksFile.readLines().forEach { line ->
+            val t = line.trim()
+            if (t.isNotEmpty() && !t.startsWith("#") && t.contains("=")) {
+                val parts = t.split("=", limit = 2)
+                ksProps[parts[0].trim()] = parts[1].trim()
             }
-            storeFile = file(ksProps["storeFile"] ?: "/home/ubuntu/multi-ai-release.jks")
-            storePassword = ksProps["storePassword"] ?: System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias = ksProps["keyAlias"] ?: "multiai"
-            keyPassword = ksProps["keyPassword"] ?: System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD") ?: ""
         }
     }
+    val resolvedStorePath = ksProps["storeFile"] ?: System.getenv("KEYSTORE_PATH") ?: ""
+    val resolvedStoreFile = if (resolvedStorePath.isNotBlank()) file(resolvedStorePath) else null
+    val hasReleaseKeystore = resolvedStoreFile != null && resolvedStoreFile.exists()
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = resolvedStoreFile
+                storePassword = ksProps["storePassword"] ?: System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = ksProps["keyAlias"] ?: System.getenv("KEY_ALIAS") ?: "multiai"
+                keyPassword = ksProps["keyPassword"] ?: System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD") ?: ""
+            }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        debug { isMinifyEnabled = false }
+        debug {
+            isMinifyEnabled = false
+        }
     }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+    }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)

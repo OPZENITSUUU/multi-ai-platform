@@ -138,10 +138,17 @@ function openDialog({ title, message = '', fields = [], okText = 'Confirm', canc
     const firstInput = fieldsEl.querySelector('input');
     if (firstInput) setTimeout(() => { firstInput.focus(); if (firstInput.select) firstInput.select(); }, 30);
 
+    const onKey = (e) => { if (e.key === 'Escape' && !hideCancel) cleanup(null); };
+    const onBackdrop = (e) => { if (e.target === modal && !hideCancel) cleanup(null); };
+    document.addEventListener('keydown', onKey);
+    modal.addEventListener('click', onBackdrop);
+
     const cleanup = (val) => {
       modal.classList.add('hidden');
       $('#appDialogForm').onsubmit = null;
       cancelBtn.onclick = null;
+      document.removeEventListener('keydown', onKey);
+      modal.removeEventListener('click', onBackdrop);
       resolve(val);
     };
     cancelBtn.onclick = () => cleanup(null);
@@ -321,7 +328,9 @@ function showView(v) {
   $$('.view').forEach(el => el.classList.add('hidden'));
   $(`#view-${v}`)?.classList.remove('hidden');
   $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $$('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  const primaryDock = ['dashboard', 'chat', 'workspace', 'tasks'];
+  $$('.dock-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('#dockMoreBtn')?.classList.toggle('active', !primaryDock.includes(v));
   const [title, sub] = VIEW_META[v] || [v, ''];
   $('#viewTitle').textContent = title;
   $('#viewSub').textContent = sub;
@@ -458,10 +467,13 @@ $('#logoutBtn').onclick = async () => {
 };
 
 // ---------- Navigation & Shortcuts ----------
-$$('.nav-item, .dock-btn').forEach(b => b.onclick = () => showView(b.dataset.view));
+$$('.nav-item, .dock-btn[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
 $$('[data-goto]').forEach(b => b.onclick = () => showView(b.dataset.goto));
-$('#menuBtn').onclick = () => { $('#sidebar').classList.add('open'); $('#sidebarScrim').classList.remove('hidden'); };
-$('#sidebarScrim').onclick = () => { $('#sidebar').classList.remove('open'); $('#sidebarScrim').classList.add('hidden'); };
+const openDrawer = () => { $('#sidebar').classList.add('open'); $('#sidebarScrim').classList.remove('hidden'); };
+const closeDrawer = () => { $('#sidebar').classList.remove('open'); $('#sidebarScrim').classList.add('hidden'); };
+$('#menuBtn').onclick = openDrawer;
+$('#dockMoreBtn')?.addEventListener('click', openDrawer);
+$('#sidebarScrim').onclick = closeDrawer;
 $('#themeToggle').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('#quickTaskBtn').onclick = () => showView('tasks');
 $('#quickCodingBtn').onclick = () => { setChatMode('coding'); showView('chat'); };
@@ -470,6 +482,10 @@ $('#dashStartCodeBtn').onclick = () => { setChatMode('coding'); showView('chat')
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   const typing = ['input', 'textarea', 'select'].includes(tag);
+  if (e.key === 'Escape') {
+    closeDrawer();
+    if (!$('#updateModal').classList.contains('hidden')) $('#updateModal').classList.add('hidden');
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showView('chat'); setTimeout(() => $('#convSearch')?.focus(), 60); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && state.view === 'chat') { e.preventDefault(); $('#chatForm').requestSubmit(); }
   if (!typing && /^[1-9]$/.test(e.key)) {
@@ -649,7 +665,7 @@ async function openConversation(id) {
     if (state.activeConv.model && [...$('#chatModel').options].some(o => o.value === state.activeConv.model)) {
       $('#chatModel').value = state.activeConv.model;
     }
-    if (state.activeConv.project_id) $('#codingProject').value = state.activeConv.project_id;
+    $('#codingProject').value = state.activeConv.project_id ? String(state.activeConv.project_id) : '';
     $('#chatTemp').value = state.activeConv.temperature ?? (state.chatMode === 'coding' ? 0.2 : 0.7);
     $('#chatMaxTokens').value = state.activeConv.max_tokens || (state.chatMode === 'coding' ? 8192 : 4096);
   } catch (e) { toast(e.message, 'err'); }
@@ -923,6 +939,7 @@ $('#wsNewProjectBtn').onclick = async () => {
     const d = await api('/api/projects', { method: 'POST', body: { name } });
     await loadProjects();
     $('#wsProject').value = d.project.id;
+    state.wsAiConvId = null;
     await loadWsFiles();
     toast('Project created', 'ok');
   } catch (e) { toast(e.message, 'err'); }
@@ -1568,6 +1585,7 @@ async function checkUpdates(silent = false) {
   } catch {}
 }
 $('#updateLaterBtn').onclick = () => { $('#updateModal').classList.add('hidden'); sessionStorage.setItem('mai-update-dismissed', '1'); };
+$('#updateModal').addEventListener('click', (e) => { if (e.target === $('#updateModal')) $('#updateModal').classList.add('hidden'); });
 $('#updateNowBtn').onclick = async () => { if (pendingUpdate) await applyUpdate(pendingUpdate.version); };
 async function applyUpdate(version) {
   $('#updateProgressWrap').classList.remove('hidden');

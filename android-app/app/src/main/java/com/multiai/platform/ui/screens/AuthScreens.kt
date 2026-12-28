@@ -32,10 +32,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -45,27 +48,43 @@ import com.multiai.platform.data.SessionStore
 import com.multiai.platform.ui.components.AppTextField
 import com.multiai.platform.ui.components.PrimaryButton
 import com.multiai.platform.ui.components.SecondaryButton
+import com.multiai.platform.ui.theme.PrimaryAmber
+import com.multiai.platform.ui.theme.PrimaryDeep
+import com.multiai.platform.ui.theme.PrimaryLight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
-    LaunchedEffect(Unit) { delay(1100); onDone() }
+    LaunchedEffect(Unit) { delay(1000); onDone() }
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    )
+                )
+            )
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary),
+            Modifier
+                .size(88.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(listOf(PrimaryAmber, PrimaryLight, PrimaryDeep))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(42.dp))
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(20.dp))
         Text("Multi-AI Platform", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("Chat · Agents · Code · Projects", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Chat · Coding Mode · Agents · Projects", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -88,7 +107,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
         Spacer(Modifier.weight(1f))
         val p = pages[page]
         Box(
-            Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).align(Alignment.CenterHorizontally),
+            Modifier.size(84.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.primaryContainer).align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center
         ) { Icon(p.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) }
         Spacer(Modifier.height(24.dp))
@@ -122,16 +141,33 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
     var showPw by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val validForm = email.isNotBlank() &&
+        if (isRegister) (password.length >= 10 && name.isNotBlank()) else password.isNotEmpty()
 
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()).padding(24.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                    )
+                )
+            )
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
     ) {
         Spacer(Modifier.height(24.dp))
         Box(
-            Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primary),
+            Modifier
+                .size(66.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(PrimaryAmber, PrimaryLight, PrimaryDeep))),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp)) }
+        ) { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp)) }
         Spacer(Modifier.height(18.dp))
         Text(if (isRegister) "Create your account" else "Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
@@ -144,7 +180,9 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
         AppTextField(email, { email = it }, "Email", placeholder = "you@example.com", keyboardType = KeyboardType.Email)
         Spacer(Modifier.height(14.dp))
         AppTextField(
-            password, { password = it }, "Password", placeholder = "At least 10 characters", password = !showPw,
+            password, { password = it }, "Password",
+            placeholder = if (isRegister) "At least 10 characters" else "Enter your password",
+            password = !showPw,
             keyboardType = KeyboardType.Password,
             trailingIcon = {
                 IconButton(onClick = { showPw = !showPw }, modifier = Modifier.size(48.dp)) {
@@ -160,11 +198,30 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
         PrimaryButton(
             text = if (isRegister) "Create account" else "Sign in",
             loading = busy,
-            enabled = email.isNotBlank() && password.length >= 10 && (!isRegister || name.isNotBlank()),
+            enabled = validForm && !busy,
             onClick = {
-                busy = true; error = null
-                // handled below via LaunchedEffect keyed on submit counter
-                submitAuth(api, store, isRegister, email, password, name, { busy = false; onLoggedIn() }, { e -> busy = false; error = e })
+                busy = true
+                error = null
+                scope.launch {
+                    try {
+                        val res = if (isRegister) {
+                            api.register(email.trim(), password, name.trim())
+                        } else {
+                            api.login(email.trim(), password)
+                        }
+                        if (res.user != null) {
+                            store.setUserEmail(res.user.email)
+                            busy = false
+                            onLoggedIn()
+                        } else {
+                            busy = false
+                            error = res.error ?: "Sign-in failed. Please try again."
+                        }
+                    } catch (e: Exception) {
+                        busy = false
+                        error = e.message ?: "Could not sign in."
+                    }
+                }
             }
         )
         Spacer(Modifier.height(12.dp))
@@ -182,28 +239,5 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-    }
-}
-
-private var authJob: kotlinx.coroutines.Job? = null
-private fun submitAuth(
-    api: ApiClient, store: SessionStore, isRegister: Boolean, email: String, password: String, name: String,
-    onOk: () -> Unit, onErr: (String) -> Unit
-) {
-    // Fire on IO via a simple thread-backed coroutine scope kept alive by the caller composition.
-    // We use a dedicated scope created in the screen through rememberCoroutineScope in practice;
-    // here we launch with a lightweight approach: caller already set busy, we run and call back.
-    authJob?.cancel()
-    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
-    authJob = scope.launch {
-        try {
-            val res = if (isRegister) api.register(email.trim(), password, name.trim()) else api.login(email.trim(), password)
-            if (res.user != null) {
-                store.setUserEmail(res.user.email)
-                kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onOk() } }
-            } else onErr(res.error ?: "Sign-in failed. Please try again.")
-        } catch (e: Exception) {
-            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onErr(e.message ?: "Could not sign in.") } }
-        }
     }
 }

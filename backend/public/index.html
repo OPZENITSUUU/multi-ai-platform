@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6366f1">
+<meta name="theme-color" content="#ff6200">
 <meta name="description" content="Multi-AI Platform — connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
 <meta property="og:title" content="Multi-AI Platform">
 <meta property="og:description" content="Connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
@@ -18,6 +18,8 @@
 <body>
 <!-- Ambient Liquid Glass Bubble Scene -->
 <div class="ambient-scene" aria-hidden="true">
+  <div class="liquid-ribbon ribbon-1"></div>
+  <div class="liquid-ribbon ribbon-2"></div>
   <div class="bubble-orb orb-1"></div>
   <div class="bubble-orb orb-2"></div>
   <div class="bubble-orb orb-3"></div>
@@ -25,6 +27,8 @@
   <div class="glass-sphere sphere-1"></div>
   <div class="glass-sphere sphere-2"></div>
   <div class="glass-sphere sphere-3"></div>
+  <div class="glass-sphere sphere-4"></div>
+  <div class="glass-sphere sphere-5"></div>
 </div>
 
 <!-- Boot Screen -->
@@ -566,6 +570,20 @@
         </form>
         <div id="releaseList"></div>
       </article>
+      <article class="card glass-surface">
+        <header class="card-head">
+          <h3>Android APK Release Targets</h3>
+          <span class="muted">ABI splits configured in <code class="mono">android-app/app/build.gradle.kts</code></span>
+        </header>
+        <div class="abi-grid">
+          <div class="abi-tile"><strong>arm64-v8a</strong><span>64-bit ARM — modern Android devices (smallest install)</span></div>
+          <div class="abi-tile"><strong>armeabi-v7a</strong><span>32-bit ARM — older Android devices</span></div>
+          <div class="abi-tile"><strong>universal</strong><span>Combined APK supporting all ABIs</span></div>
+        </div>
+        <p class="hint">APKs require the Android SDK (API 35) and JDK 17 to compile, so run locally or via the included GitHub Actions workflow (<code class="mono">.github/workflows/android-release.yml</code>):</p>
+        <pre class="cmd-block">cd android-app &amp;&amp; ./gradlew assembleRelease</pre>
+        <p class="hint" style="margin-top:8px">Outputs appear in <code class="mono">android-app/app/build/outputs/apk/release/</code> as <code class="mono">app-arm64-v8a-release.apk</code>, <code class="mono">app-armeabi-v7a-release.apk</code>, and <code class="mono">app-universal-release.apk</code>.</p>
+      </article>
     </section>
 
     <!-- Settings -->
@@ -574,7 +592,7 @@
         <header class="card-head"><h3>Preferences</h3></header>
         <form id="settingsForm" class="form-grid">
           <label class="field"><span>Default provider preference</span><select id="setProvider" class="input"><option value="">Auto by priority</option></select></label>
-          <label class="field"><span>Appearance</span><select id="setTheme" class="input"><option value="light">Liquid Light</option><option value="dark">Midnight Glass</option></select></label>
+          <label class="field"><span>Appearance</span><select id="setTheme" class="input"><option value="light">Sunset Glass</option><option value="dark">Ember Glass</option></select></label>
           <label class="check"><input id="setFailover" type="checkbox" checked><span>Allow automatic provider failover in chat</span></label>
           <label class="check"><input id="setUpdates" type="checkbox" checked><span>Notify me about app updates</span></label>
           <div class="span2"><button class="btn primary" type="submit">Save preferences</button></div>
@@ -613,9 +631,9 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
       <span>Tasks</span>
     </button>
-    <button type="button" class="dock-btn" data-view="integrations">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-      <span>Apps</span>
+    <button type="button" class="dock-btn" id="dockMoreBtn" data-dock-more="true" aria-label="More views">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      <span>More</span>
     </button>
   </nav>
 </div>
