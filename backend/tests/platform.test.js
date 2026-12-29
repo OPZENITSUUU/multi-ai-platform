@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encrypt, decrypt, maskSecret } from '../server/crypto.js';
 import { classifyError, PROVIDER_DEFS, providerDef, estimateCost } from '../server/providers.js';
-import { assertSafeBaseUrl } from '../server/connectors.js';
+import { assertSafeBaseUrl, CONNECTOR_CATALOG } from '../server/connectors.js';
 
 test('AES-256-GCM vault round-trips and masks', () => {
   const secret = 'sk-test-1234567890abcdef';
@@ -14,13 +14,28 @@ test('AES-256-GCM vault round-trips and masks', () => {
   assert.throws(() => decrypt(enc.slice(0, -4) + 'AAAA'));
 });
 
-test('provider catalog includes all required providers', () => {
+test('provider catalog includes all required and extended providers with curated models', () => {
   const ids = PROVIDER_DEFS.map(p => p.id);
-  for (const id of ['openai','anthropic','google','deepseek','groq','mistral','xai','openrouter','together','fireworks','cohere','ollama','custom','builtin']) {
+  for (const id of [
+    'openai','anthropic','google','deepseek','groq','mistral','xai','openrouter',
+    'perplexity','together','fireworks','cerebras','sambanova','nvidia','huggingface',
+    'moonshot','dashscope','novita','siliconflow','hyperbolic','cohere','ollama','custom','builtin'
+  ]) {
     assert.ok(ids.includes(id), `missing ${id}`);
   }
   assert.equal(providerDef('anthropic').type, 'anthropic');
   assert.equal(providerDef('google').type, 'google');
+  assert.equal(providerDef('perplexity').noModelsEndpoint, true);
+  for (const p of PROVIDER_DEFS) {
+    if (p.id !== 'custom') assert.ok(Array.isArray(p.models) && p.models.length > 0, `${p.id} missing curated models`);
+  }
+});
+
+test('connector catalog exposes 35 live-verified integrations with unique ids', () => {
+  const ids = CONNECTOR_CATALOG.map(c => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate connector id');
+  const live = CONNECTOR_CATALOG.filter(c => c.implemented);
+  assert.ok(live.length >= 35, `expected >= 35 live connectors, got ${live.length}`);
 });
 
 test('error classification drives failover', () => {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -351,7 +352,7 @@ private fun NewProjectSheet(api: ApiClient, onDismiss: () -> Unit, onCreated: (I
     var busy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("New project", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
             AppTextField(name, { name = it }, "Project name *", placeholder = "my-app")
@@ -486,7 +487,7 @@ private fun NewFileSheet(api: ApiClient, projectId: Int, onDismiss: () -> Unit, 
     var busy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("New file", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
             AppTextField(path, { path = it }, "File path *", placeholder = "src/main.js")
@@ -645,7 +646,7 @@ fun TerminalSheet(api: ApiClient, projectId: Int?, initialCode: String = "", ini
     var issues by remember { mutableStateOf<List<com.multiai.platform.data.CheckIssue>>(emptyList()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))

@@ -12,6 +12,9 @@ data class UserDto(val id: Int = 0, val email: String = "", val name: String = "
 data class AuthResponse(val user: UserDto? = null, val token: String? = null, val csrf: String? = null, val error: String? = null)
 
 @Serializable
+data class AuthStatusResponse(val hasUsers: Boolean = true)
+
+@Serializable
 data class MeResponse(val user: UserDto? = null, val csrf: String? = null, val error: String? = null)
 
 @Serializable
@@ -20,7 +23,9 @@ data class HealthResponse(val ok: Boolean = false, val version: String = "", val
 @Serializable
 data class ProviderDef(
     val id: String = "", val name: String = "", val type: String = "", val docs: String = "",
-    val defaultModel: String = "", val keyless: Boolean = false, val builtin: Boolean = false
+    val baseUrl: String = "", val defaultModel: String = "", val keyless: Boolean = false,
+    val builtin: Boolean = false, val noModelsEndpoint: Boolean = false,
+    val models: List<ModelInfo> = emptyList()
 )
 
 @Serializable
@@ -64,7 +69,8 @@ data class Conversation(
     val id: Int = 0, val title: String = "", val provider: String = "", val model: String = "",
     val account_id: Int? = null, val system_prompt: String = "", val temperature: Double = 0.7,
     val max_tokens: Int = 4096, val folder: String = "", val project_id: Int? = null,
-    val parent_id: Int? = null, val created_at: String = "", val updated_at: String = ""
+    val parent_id: Int? = null, val mode: String = "chat",
+    val created_at: String = "", val updated_at: String = ""
 )
 
 @Serializable
@@ -146,7 +152,8 @@ data class TaskState(
     val steps: List<TaskStep> = emptyList(), val completed: List<String> = emptyList(),
     val discoveries: List<String> = emptyList(), val errors: List<String> = emptyList(),
     val handoffs: Int = 0, val tokens_used: Int = 0, val cost_usd: Double = 0.0,
-    val files_changed: List<String> = emptyList(), val phase: String = ""
+    val files_changed: List<String> = emptyList(), val phase: String = "",
+    val pause_reason: String = ""
 )
 
 @Serializable
@@ -222,7 +229,7 @@ data class ConnectorResponse(val connector: Connector? = null, val error: String
 
 @Serializable
 data class GitHubRepo(
-    val id: Int = 0, val full_name: String = "", val name: String = "", val private: Boolean = false,
+    val id: Long = 0, val full_name: String = "", val name: String = "", val private: Boolean = false,
     val default_branch: String = "", val description: String = "", val updated_at: String = ""
 )
 
@@ -231,9 +238,8 @@ data class GitHubReposResponse(val repos: List<GitHubRepo> = emptyList(), val er
 
 @Serializable
 data class GitHubIssue(
-    val id: Int = 0, val number: Int = 0, val title: String = "", val state: String = "",
-    val html_url: String = "", val created_at: String = "", val user: JsonObject? = null,
-    val pull_request: JsonObject? = null
+    val number: Int = 0, val title: String = "", val state: String = "",
+    val html_url: String = "", val pull_request: Boolean = false
 )
 
 @Serializable
@@ -241,8 +247,7 @@ data class GitHubIssuesResponse(val issues: List<GitHubIssue> = emptyList(), val
 
 @Serializable
 data class GitHubCommit(
-    val sha: String = "", val html_url: String = "",
-    val commit: JsonObject? = null, val author: JsonObject? = null
+    val sha: String = "", val message: String = "", val author: String? = null, val date: String? = null
 )
 
 @Serializable
@@ -250,7 +255,7 @@ data class GitHubCommitsResponse(val commits: List<GitHubCommit> = emptyList(), 
 
 @Serializable
 data class GitHubRun(
-    val id: Int = 0, val name: String = "", val status: String = "", val conclusion: String? = null,
+    val id: Long = 0, val name: String = "", val status: String = "", val conclusion: String? = null,
     val head_branch: String = "", val html_url: String = "", val created_at: String = ""
 )
 
@@ -282,7 +287,10 @@ data class OkResponse(val ok: Boolean = false, val error: String? = null, val me
 data class SettingsResponse(val settings: JsonObject = JsonObject(emptyMap()), val error: String? = null)
 
 @Serializable
-data class TreeResponse(val files: List<String> = emptyList(), val error: String? = null)
+data class GitHubTreeEntry(val path: String = "", val sha: String = "", val size: Int = 0)
+
+@Serializable
+data class TreeResponse(val files: List<GitHubTreeEntry> = emptyList(), val error: String? = null)
 
 @Serializable
 data class GitHubFileResponse(val file: JsonObject? = null, val error: String? = null)

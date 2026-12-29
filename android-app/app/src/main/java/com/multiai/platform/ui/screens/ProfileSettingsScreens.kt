@@ -198,7 +198,7 @@ fun SecuritySettingsScreen(api: ApiClient, store: SessionStore, onBack: () -> Un
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("How your keys are protected", style = MaterialTheme.typography.titleSmall)
-                                Text("API keys are encrypted (AES-256-GCM) in the server vault, masked in the app, and never written to Android logs. This app stores only your session cookie in encrypted storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("API keys are encrypted (AES-256-GCM) in the server vault, masked in the app, and never written to Android logs. This app stores only your session token and cookie in encrypted storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -286,7 +286,9 @@ fun SettingsScreen(
                             Button(onClick = {
                                 val v = serverUrl.trim()
                                 if (!v.startsWith("http://") && !v.startsWith("https://")) { scope.launch { snack.showSnackbar("URL must start with http:// or https://") }; return@Button }
-                                store.setBaseUrl(v); scope.launch { snack.showSnackbar("Server saved. Restarting connection…") }
+                                api.cookieJar.clear()
+                                store.setBaseUrl(v)
+                                scope.launch { snack.showSnackbar("Server saved. Please test connection or sign in.") }
                             }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) { Text("Save server") }
                             Button(onClick = {
                                 checking = true; healthText = null
@@ -314,7 +316,7 @@ fun SettingsScreen(
                     Column {
                         Text("About", style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(6.dp))
-                        Text("Multi-AI Platform Android v1.0.0 (1)", style = MaterialTheme.typography.bodyMedium)
+                        Text("Multi-AI Platform Android v1.1.1 (4)", style = MaterialTheme.typography.bodyMedium)
                         Text("Native Kotlin + Jetpack Compose app. No WebView — every screen is a real Android screen talking to your server API.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -347,7 +349,7 @@ fun UpdateCenterScreen(api: ApiClient, store: SessionStore, onBack: (() -> Unit)
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val currentVersion = "1.0.0"
+    val currentVersion = "1.1.1"
 
     fun load() {
         scope.launch {

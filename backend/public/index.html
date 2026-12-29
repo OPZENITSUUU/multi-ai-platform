@@ -8,12 +8,12 @@
 <meta property="og:title" content="Multi-AI Platform">
 <meta property="og:description" content="Connect multiple AI providers, chat, code and orchestrate agents that hand off tasks automatically.">
 <title>Multi-AI Platform</title>
-<link rel="manifest" href="/manifest.webmanifest?v=6">
-<link rel="icon" href="/icon.svg?v=6" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest?v=7">
+<link rel="icon" href="/icon.svg?v=7" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=6">
+<link rel="stylesheet" href="/styles.css?v=7">
 </head>
 <body>
 <!-- Studio Glass Architectural Backdrop -->
@@ -41,9 +41,9 @@
         <span class="brand-name">Multi-AI Platform</span>
       </div>
       <h1 class="auth-hero-title">Every AI model in one fluid workspace.</h1>
-      <p class="auth-hero-sub">Chat, write production code in Coding Mode, connect 22 live-verified apps, and orchestrate multi-step agents with automatic cross-provider handoff.</p>
+      <p class="auth-hero-sub">Chat, write production code in Coding Mode, connect 35 live-verified apps, and orchestrate multi-step agents with automatic cross-provider handoff.</p>
       <div class="auth-art-frame">
-        <img src="/assets/auth-hero-art.jpg?v=6" alt="Sculpted frosted glass and brushed copper-orange ribbons" loading="eager">
+        <img src="/assets/auth-hero-art.jpg?v=7" alt="Sculpted frosted glass and brushed copper-orange ribbons" loading="eager">
       </div>
       <div class="auth-highlights">
         <div class="highlight-item">
@@ -438,7 +438,7 @@
           <label class="field"><span>Provider</span><select id="provType" class="input"></select></label>
           <label class="field"><span>Priority (lower runs first)</span><input id="provPriority" class="input tabular" type="number" value="10"></label>
           <label class="field span2"><span>API key</span><input id="provKey" class="input" type="password" placeholder="Paste API key (stored encrypted on the server)" autocomplete="off"><span class="hint" id="provKeyHint"></span></label>
-          <label class="field"><span>Default model (optional)</span><input id="provModel" class="input mono" placeholder="Leave blank for provider default"></label>
+          <label class="field"><span>Default model (optional)</span><input id="provModel" list="provModelList" class="input mono" placeholder="Leave blank for provider default"><datalist id="provModelList"></datalist></label>
           <label class="field"><span>Base URL (optional override)</span><input id="provBaseUrl" class="input mono" placeholder="https://api.example.com/v1"></label>
           <label class="check"><input id="provEnabled" type="checkbox" checked><span>Enabled immediately</span></label>
           <label class="check"><input id="provTestAfterAdd" type="checkbox" checked><span>Verify connection after saving</span></label>
@@ -673,6 +673,6 @@
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<script src="/app.js?v=6" defer></script>
+<script src="/app.js?v=7" defer></script>
 </body>
 </html>

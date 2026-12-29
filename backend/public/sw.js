@@ -1,14 +1,14 @@
-const CACHE = 'multi-ai-v6-studio-glass';
+const CACHE = 'multi-ai-v7-studio-glass';
 const ASSETS = [
   '/',
   '/index.html',
-  '/styles.css?v=6',
-  '/app.js?v=6',
-  '/icon.svg?v=6',
-  '/manifest.webmanifest?v=6',
-  '/assets/sunset-glass-bg.jpg?v=6',
-  '/assets/ember-glass-bg.jpg?v=6',
-  '/assets/auth-hero-art.jpg?v=6'
+  '/styles.css?v=7',
+  '/app.js?v=7',
+  '/icon.svg?v=7',
+  '/manifest.webmanifest?v=7',
+  '/assets/sunset-glass-bg.jpg?v=7',
+  '/assets/ember-glass-bg.jpg?v=7',
+  '/assets/auth-hero-art.jpg?v=7'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

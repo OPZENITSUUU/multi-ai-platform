@@ -340,7 +340,15 @@ function connectorIconSvg(name) {
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
     folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
-    server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/>'
+    server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/>',
+    train: '<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16"/><path d="M8 21l2-4M16 21l-2-4"/>',
+    activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+    package: '<path d="M16.5 9.4l-9-5.19M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+    credit: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>'
   };
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${map[name] || '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'}</svg>`;
 }
@@ -653,26 +661,33 @@ async function loadChatModels() {
   const sel = $('#chatModel');
   if (!id) { sel.innerHTML = '<option value="">No model</option>'; return; }
   const acct = state.accounts.find(a => Number(a.id) === Number(id));
-  const fallbackModel = state.activeConv?.model || acct?.default_model || '';
-  sel.innerHTML = `<option value="${esc(fallbackModel)}">${esc(fallbackModel || 'Loading models…')}</option>`;
+  const def = state.meta?.providers.find(p => p.id === acct?.provider);
+  const curated = Array.isArray(def?.models) ? def.models : [];
+  const fallbackModel = state.activeConv?.model || acct?.default_model || def?.defaultModel || '';
+  const renderList = (items) => {
+    const seen = new Set();
+    const merged = [];
+    for (const m of items) {
+      if (!m?.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      merged.push(m);
+    }
+    if (fallbackModel && !seen.has(fallbackModel)) {
+      merged.unshift({ id: fallbackModel, name: fallbackModel });
+    }
+    if (!merged.length) {
+      sel.innerHTML = '<option value="">No models available</option>';
+      return;
+    }
+    sel.innerHTML = merged.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
+    if (fallbackModel) sel.value = fallbackModel;
+  };
+  renderList(curated);
   try {
     const data = await api(`/api/providers/${id}/models`);
-    const list = data.models || [];
-    if (list.length) {
-      sel.innerHTML = list.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
-      if (fallbackModel && ![...sel.options].some(o => o.value === fallbackModel)) {
-        sel.insertAdjacentHTML('afterbegin', `<option value="${esc(fallbackModel)}">${esc(fallbackModel)}</option>`);
-      }
-      if (fallbackModel) sel.value = fallbackModel;
-    } else if (fallbackModel) {
-      sel.innerHTML = `<option value="${esc(fallbackModel)}">${esc(fallbackModel)}</option>`;
-    } else {
-      sel.innerHTML = '<option value="">No models available</option>';
-    }
+    renderList([...curated, ...(data.models || [])]);
   } catch {
-    sel.innerHTML = fallbackModel
-      ? `<option value="${esc(fallbackModel)}">${esc(fallbackModel)} (default)</option>`
-      : '<option value="">Model list unavailable</option>';
+    renderList(curated);
   }
 }
 $('#chatAccount').addEventListener('change', loadChatModels);
@@ -1062,10 +1077,14 @@ function updateProviderFormHints() {
   const id = $('#provType').value;
   const p = state.meta?.providers.find(x => x.id === id);
   const hint = $('#provKeyHint');
-  if (!p) { hint.textContent = ''; return; }
+  const dl = $('#provModelList');
+  if (!p) { hint.textContent = ''; if (dl) dl.innerHTML = ''; return; }
   hint.textContent = p.keyless ? `${p.docs} No key required.` : p.docs;
   $('#provBaseUrl').placeholder = p.id === 'custom' ? 'https://your-endpoint.example.com/v1' : (p.baseUrl || '');
   if (p.defaultModel) $('#provModel').placeholder = p.defaultModel;
+  if (dl) {
+    dl.innerHTML = (p.models || []).map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
+  }
 }
 $('#provType').addEventListener('change', updateProviderFormHints);
 

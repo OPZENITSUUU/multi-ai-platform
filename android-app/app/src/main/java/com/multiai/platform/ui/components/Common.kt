@@ -94,7 +94,7 @@ fun StatusDot(status: String, modifier: Modifier = Modifier) {
 @Composable
 fun StatusChip(text: String) {
     val color = when (text.lowercase()) {
-        "connected", "running", "completed", "ok", "open" -> Success
+        "connected", "running", "completed", "ok", "open", "live" -> Success
         "error", "failed", "cancelled", "closed" -> ErrorRed
         "paused", "pending", "untested" -> Warning
         else -> MaterialTheme.colorScheme.onSurfaceVariant

@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -138,12 +142,22 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
     var password by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(false) }
+    var firstRun by remember { mutableStateOf(false) }
     var showPw by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    val validForm = email.isNotBlank() &&
+    LaunchedEffect(Unit) {
+        runCatching { api.authStatus() }.getOrNull()?.let { status ->
+            if (!status.hasUsers) {
+                firstRun = true
+                isRegister = true
+            }
+        }
+    }
+
+    val validForm = email.trim().contains("@") &&
         if (isRegister) (password.length >= 10 && name.isNotBlank()) else password.isNotEmpty()
 
     Column(
@@ -157,22 +171,47 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
                     )
                 )
             )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
             Modifier
-                .size(66.dp)
+                .size(64.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(listOf(PrimaryAmber, PrimaryLight, PrimaryDeep))),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-        Spacer(Modifier.height(18.dp))
+        ) { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp)) }
+        Spacer(Modifier.height(16.dp))
         Text(if (isRegister) "Create your account" else "Welcome back", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("Sign in to your Multi-AI workspace.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+        Text(
+            if (isRegister) "Create your workspace account (the first user becomes admin)."
+            else "Sign in to your Multi-AI workspace.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (firstRun && isRegister) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    "No accounts exist on this server yet. Create the first admin account to get started.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         if (isRegister) {
             AppTextField(name, { name = it }, "Full name", placeholder = "Your name")
             Spacer(Modifier.height(14.dp))
@@ -184,6 +223,7 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
             placeholder = if (isRegister) "At least 10 characters" else "Enter your password",
             password = !showPw,
             keyboardType = KeyboardType.Password,
+            supportingText = if (isRegister) "${password.length} / 10+ characters${if (password.length >= 10) " ✓" else ""}" else null,
             trailingIcon = {
                 IconButton(onClick = { showPw = !showPw }, modifier = Modifier.size(48.dp)) {
                     Icon(if (showPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (showPw) "Hide password" else "Show password")
@@ -192,7 +232,15 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
         )
         if (error != null) {
             Spacer(Modifier.height(12.dp))
-            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
         Spacer(Modifier.height(20.dp))
         PrimaryButton(
@@ -224,16 +272,33 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
                 }
             }
         )
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Text(if (isRegister) "Already have an account?" else "New here?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (isRegister) "Already have an account?" else "New here?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             TextButton(onClick = { isRegister = !isRegister; error = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (isRegister) "Sign in" else "Create account")
+                Text(if (isRegister) "Sign in" else "Create account", fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         SecondaryButton("Server settings", onClick = onOpenSettings)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Server: ${store.baseUrl().removePrefix("https://").removePrefix("http://")}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             "Your API keys are stored encrypted on the server vault — never in this app, never in logs.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,

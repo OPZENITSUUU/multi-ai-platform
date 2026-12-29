@@ -337,6 +337,8 @@ fun ChatDetailScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var activeConvId by remember(conversationId) { mutableStateOf(conversationId) }
+    var chatMode by remember { mutableStateOf("chat") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("Chat") }
@@ -357,26 +359,29 @@ fun ChatDetailScreen(
         scope.launch {
             loading = true; error = null
             try {
-                if (conversationId < 0) {
-                    // New chat: create a real conversation on the server first.
-                    val created = api.createConversation()
+                if (activeConvId < 0) {
+                    // New chat: create a real conversation on the server and save its id.
+                    val created = api.createConversation(mode = chatMode)
                     val newId = created.conversation?.id
                     if (newId != null) {
+                        activeConvId = newId
                         val d = api.conversation(newId)
                         title = d.conversation?.title?.ifBlank { "New chat" } ?: "New chat"
                         messages = d.messages
                         selectedModel = d.conversation?.model ?: ""
                         selectedAccountId = d.conversation?.account_id
+                        chatMode = d.conversation?.mode ?: chatMode
                     } else {
                         title = "New chat"
                         error = created.error ?: "Could not start a new chat."
                     }
                 } else {
-                    val d = api.conversation(conversationId)
+                    val d = api.conversation(activeConvId)
                     title = d.conversation?.title?.ifBlank { "Chat" } ?: "Chat"
                     messages = d.messages
                     selectedModel = d.conversation?.model ?: ""
                     selectedAccountId = d.conversation?.account_id
+                    chatMode = d.conversation?.mode ?: "chat"
                 }
                 val p = api.providers(); accounts = p.accounts.filter { it.enabled }
             } catch (e: Exception) { error = e.message }
@@ -391,33 +396,38 @@ fun ChatDetailScreen(
     fun send(text: String) {
         if (text.isBlank() || sending) return
         lastUserText = text
-        val optimistic = Message(id = -1, conversation_id = conversationId, role = "user", content = text)
+        val optimistic = Message(id = -1, conversation_id = activeConvId, role = "user", content = text)
         messages = messages + optimistic
         input = ""; sending = true
         val att = attachments.map { it.name to it.text }
         attachments = emptyList()
         sendJob = scope.launch {
             try {
-                // Resolve a real conversation id (new chats start with -1).
-                var cid = conversationId
+                var cid = activeConvId
                 if (cid < 0) {
-                    val created = withContext(Dispatchers.IO) { api.createConversation(title = text.take(60)) }
+                    val created = withContext(Dispatchers.IO) { api.createConversation(title = text.take(60), mode = chatMode) }
                     cid = created.conversation?.id ?: throw IllegalStateException("Could not create conversation")
+                    activeConvId = cid
                 }
                 val realCid = cid
                 val res = withContext(Dispatchers.IO) {
-                    api.sendChat(realCid, text, selectedAccountId, null, selectedModel.ifBlank { null }, att)
+                    api.sendChat(realCid, text, selectedAccountId, null, selectedModel.ifBlank { null }, att, mode = chatMode)
                 }
-                if (res.message != null) {
-                    val clean = messages.filter { it.id != -1 } + res.message
-                    messages = clean
+                val d = runCatching { api.conversation(realCid) }.getOrNull()
+                if (d != null && d.messages.isNotEmpty()) {
+                    messages = d.messages
+                    title = d.conversation?.title?.ifBlank { title } ?: title
+                    selectedModel = res.model.ifBlank { d.conversation?.model ?: selectedModel }
+                } else if (res.message != null) {
+                    val userMsg = Message(id = -2, conversation_id = realCid, role = "user", content = text)
+                    messages = messages.filter { it.id != -1 } + userMsg + res.message
                     selectedModel = res.model.ifBlank { selectedModel }
                 } else {
-                    val d = api.conversation(realCid); messages = d.messages
+                    messages = messages.filter { it.id != -1 }
                     snack.showSnackbar(res.error ?: "No reply received")
                 }
             } catch (e: Exception) {
-                try { if (conversationId >= 0) { val d = api.conversation(conversationId); messages = d.messages } else messages = messages.filter { it.id != -1 } } catch (_: Exception) { messages = messages.filter { it.id != -1 } }
+                try { if (activeConvId >= 0) { val d = api.conversation(activeConvId); messages = d.messages } else messages = messages.filter { it.id != -1 } } catch (_: Exception) { messages = messages.filter { it.id != -1 } }
                 snack.showSnackbar(e.message ?: "Send failed")
             }
             sending = false
@@ -426,7 +436,20 @@ fun ChatDetailScreen(
 
     Scaffold(
         topBar = {
-            AppTopBar(title, subtitle = listOf(selectedModel, accounts.firstOrNull { it.id == selectedAccountId }?.label).filter { !it.isNullOrBlank() }.joinToString(" · ").ifBlank { "Tap model to change" }, onBack = onBack, actions = {
+            val modeLabel = if (chatMode == "coding") "Coding" else "Chat"
+            AppTopBar(title, subtitle = listOf(modeLabel, selectedModel, accounts.firstOrNull { it.id == selectedAccountId }?.label).filter { !it.isNullOrBlank() }.joinToString(" · ").ifBlank { "Tap model to change" }, onBack = onBack, actions = {
+                IconButton(onClick = {
+                    val nextMode = if (chatMode == "coding") "chat" else "coding"
+                    chatMode = nextMode
+                    if (activeConvId >= 0) {
+                        scope.launch {
+                            runCatching { api.patchConversation(activeConvId, mode = nextMode) }
+                            snack.showSnackbar(if (nextMode == "coding") "Coding Mode enabled" else "Chat Mode enabled")
+                        }
+                    }
+                }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Toggle Coding Mode" }) {
+                    Icon(Icons.Filled.Code, contentDescription = "Coding Mode", tint = if (chatMode == "coding") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 IconButton(onClick = { showModelSheet = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Choose model and account" }) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = "Choose model")
                 }
@@ -521,7 +544,9 @@ fun ChatDetailScreen(
                 onPick = { accId, model ->
                     selectedAccountId = accId; selectedModel = model; showModelSheet = false
                     scope.launch {
-                        runCatching { api.patchConversation(conversationId, accountId = accId, model = model) }
+                        if (activeConvId >= 0) {
+                            runCatching { api.patchConversation(activeConvId, accountId = accId, model = model) }
+                        }
                         snack.showSnackbar("Model updated: $model")
                     }
                 },
@@ -627,19 +652,28 @@ fun ModelPickerSheetContent(
                             if (defaultM.isNotBlank()) {
                                 ModelRow(defaultM, selectedAccountId == acc.id && selectedModel == defaultM) { onPick(acc.id, defaultM) }
                             }
+                            val customModel = filter.trim()
+                            if (customModel.isNotBlank() && (models == null || models.none { it.id.equals(customModel, true) })) {
+                                TextButton(onClick = { onPick(acc.id, customModel) }, modifier = Modifier.heightIn(min = 42.dp)) {
+                                    Text("Use custom: $customModel", fontFamily = GeistMono, maxLines = 1)
+                                }
+                            }
                             if (models == null) {
                                 TextButton(onClick = {
                                     loadingModels = acc.id
                                     scope.launch {
                                         try { modelsByAccount = modelsByAccount + (acc.id to api.providerModels(acc.id).models) }
-                                        catch (e: Exception) { modelsByAccount = modelsByAccount + (acc.id to listOf(com.multiai.platform.data.ModelInfo(defaultM, defaultM))) }
+                                        catch (_: Exception) {
+                                            val fallback = if (defaultM.isNotBlank()) listOf(com.multiai.platform.data.ModelInfo(defaultM, defaultM)) else emptyList()
+                                            modelsByAccount = modelsByAccount + (acc.id to fallback)
+                                        }
                                         loadingModels = null
                                     }
                                 }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     if (loadingModels == acc.id) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Load all models")
                                 }
                             } else {
-                                val shown = models.filter { filter.isBlank() || it.id.contains(filter, true) || it.name.contains(filter, true) }.take(30)
+                                val shown = models.filter { filter.isBlank() || it.id.contains(filter, true) || it.name.contains(filter, true) }.take(80)
                                 shown.forEach { mi ->
                                     ModelRow(mi.id, selectedAccountId == acc.id && selectedModel == mi.id) { onPick(acc.id, mi.id) }
                                 }

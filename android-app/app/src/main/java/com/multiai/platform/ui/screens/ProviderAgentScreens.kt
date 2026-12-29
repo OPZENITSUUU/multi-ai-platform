@@ -11,14 +11,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -174,6 +179,7 @@ fun ProvidersScreen(api: ApiClient, onBack: (() -> Unit)? = null) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(def.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                     if (def.keyless) StatusChip("keyless")
+                                    else if (def.models.isNotEmpty()) Text("${def.models.size} models", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                                 if (def.defaultModel.isNotBlank()) Text("Default model: ${def.defaultModel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = GeistMono)
                                 if (def.docs.isNotBlank()) Text(def.docs, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -256,16 +262,26 @@ private fun AddProviderSheet(api: ApiClient, catalog: List<ProviderDef>, onDismi
     var expanded by remember { mutableStateOf(false) }
     var providerId by remember { mutableStateOf("") }
     var label by remember { mutableStateOf("") }
+    var lastAutoLabel by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
     var showKey by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
+    var lastAutoModel by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
-    val def = catalog.firstOrNull { it.id == providerId }
+    val selectableCatalog = remember(catalog) { catalog.filter { it.id != "builtin" } }
+    val def = selectableCatalog.firstOrNull { it.id == providerId }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
             Text("Add API account", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text("Give this key your own name — it’s how you’ll recognise it in chat, agents and usage reports. The key itself is encrypted on the server and never shown again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -278,12 +294,17 @@ private fun AddProviderSheet(api: ApiClient, catalog: List<ProviderDef>, onDismi
                     shape = RoundedCornerShape(14.dp)
                 )
                 androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    catalog.forEach { d ->
+                    selectableCatalog.forEach { d ->
                         DropdownMenuItem(text = { Text(d.name) }, onClick = {
                             providerId = d.id; expanded = false
-                            if (label.isBlank()) label = d.name
-                            if (model.isBlank()) model = d.defaultModel
-                            if (baseUrl.isBlank()) baseUrl = ""
+                            if (label.isBlank() || label == lastAutoLabel) {
+                                label = d.name
+                                lastAutoLabel = d.name
+                            }
+                            if (model.isBlank() || model == lastAutoModel) {
+                                model = d.defaultModel
+                                lastAutoModel = d.defaultModel
+                            }
                         })
                     }
                 }
@@ -303,9 +324,23 @@ private fun AddProviderSheet(api: ApiClient, catalog: List<ProviderDef>, onDismi
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            AppTextField(baseUrl, { baseUrl = it }, "Base URL (optional)", placeholder = "https://api.example.com/v1")
+            AppTextField(baseUrl, { baseUrl = it }, "Base URL (optional)", placeholder = def?.baseUrl?.ifBlank { "https://api.example.com/v1" } ?: "https://api.example.com/v1")
             Spacer(Modifier.height(12.dp))
             AppTextField(model, { model = it }, "Default model", placeholder = def?.defaultModel ?: "model-id")
+            if (def != null && def.models.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    def.models.take(10).forEach { mi ->
+                        AssistChip(
+                            onClick = { model = mi.id; lastAutoModel = "" },
+                            label = { Text(mi.id, maxLines = 1, fontFamily = GeistMono, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
             if (localError != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(localError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -339,7 +374,7 @@ private fun EditProviderSheet(api: ApiClient, acc: ProviderAccount, onDismiss: (
     var localError by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Edit “${acc.label}”", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text("${acc.provider} · current key: ${acc.key_masked.ifBlank { "none" }}. Leave the key field empty to keep the existing key.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -525,7 +560,7 @@ private fun NewTaskSheet(api: ApiClient, onDismiss: () -> Unit, onCreated: (Int?
     var localError by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("New agent task", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text("The team plans first, then executes step by step with checkpoints and automatic provider handoff on failure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

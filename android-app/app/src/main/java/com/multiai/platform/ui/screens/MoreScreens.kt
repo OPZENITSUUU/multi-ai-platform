@@ -13,14 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -223,13 +226,14 @@ fun GitHubScreen(api: ApiClient, onBack: (() -> Unit)? = null, onOpenIntegration
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         StatusChip(issue.state)
                                         Spacer(Modifier.width(8.dp))
-                                        if (issue.pull_request != null) Text("PR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        if (issue.pull_request) {
+                                            Text("PR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.width(6.dp))
+                                        }
                                         Text("#${issue.number}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = GeistMono)
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(issue.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                                    val author = (issue.user?.get("login") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-                                    Text(listOfNotNull(author?.let { "@$it" }, shortDate(issue.created_at)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -248,6 +252,7 @@ fun IntegrationsScreen(api: ApiClient, onBack: (() -> Unit)? = null) {
     var connectors by remember { mutableStateOf<List<Connector>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<ConnectorDef>>(emptyList()) }
     var showAdd by remember { mutableStateOf(false) }
+    var preselectedService by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Connector?>(null) }
     var deleteTarget by remember { mutableStateOf<Connector?>(null) }
     var testingId by remember { mutableStateOf<Int?>(null) }
@@ -331,13 +336,28 @@ fun IntegrationsScreen(api: ApiClient, onBack: (() -> Unit)? = null) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(cat, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             defs.forEach { def ->
-                                CardBox(onClick = { showAdd = true }) {
+                                CardBox(onClick = { preselectedService = def.id; showAdd = true }) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(def.icon, style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(36.dp))
+                                        Box(
+                                            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                def.name.take(2).uppercase(),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(def.name, style = MaterialTheme.typography.titleSmall)
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(def.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                                if (def.implemented) StatusChip("live")
+                                            }
                                             Text(def.note.ifBlank { def.docs }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                                         }
+                                        Spacer(Modifier.width(8.dp))
                                         Text(def.auth.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -348,7 +368,7 @@ fun IntegrationsScreen(api: ApiClient, onBack: (() -> Unit)? = null) {
             }
         }
     }
-    if (showAdd) AddConnectorSheet(api, catalog, onDismiss = { showAdd = false }, onSaved = { showAdd = false; load() })
+    if (showAdd) AddConnectorSheet(api, catalog, initialService = preselectedService ?: "github", onDismiss = { showAdd = false; preselectedService = null }, onSaved = { showAdd = false; preselectedService = null; load() })
     editing?.let { c -> EditConnectorSheet(api, c, catalog.firstOrNull { it.id == c.service }, onDismiss = { editing = null }, onSaved = { editing = null; load() }) }
     deleteTarget?.let { c ->
         AlertDialog(
@@ -368,37 +388,55 @@ fun IntegrationsScreen(api: ApiClient, onBack: (() -> Unit)? = null) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddConnectorSheet(api: ApiClient, catalog: List<ConnectorDef>, onDismiss: () -> Unit, onSaved: () -> Unit) {
+private fun AddConnectorSheet(api: ApiClient, catalog: List<ConnectorDef>, initialService: String = "github", onDismiss: () -> Unit, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val initialDef = catalog.firstOrNull { it.id == initialService }
     var expanded by remember { mutableStateOf(false) }
-    var service by remember { mutableStateOf("github") }
-    var label by remember { mutableStateOf("GitHub") }
+    var service by remember { mutableStateOf(initialService) }
+    var label by remember { mutableStateOf(initialDef?.name ?: initialService.replaceFirstChar { it.uppercase() }) }
+    var lastAutoLabel by remember { mutableStateOf(label) }
     var token by remember { mutableStateOf("") }
+    var webhookUrl by remember { mutableStateOf("") }
     var showToken by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf("read-write") }
     var busy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     val def = catalog.firstOrNull { it.id == service }
+    val isWebhook = service == "custom-webhook"
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Connect a service", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
-            Text("Use an access token (never your account password). Tokens are encrypted on the server.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (isWebhook) "Enter an HTTPS endpoint. Payloads are signed with HMAC-SHA256 using your optional signing secret."
+                else "Use an access token (never your account password). Tokens are encrypted on the server.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(16.dp))
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
                 OutlinedTextField(value = def?.name ?: service, onValueChange = {}, readOnly = true, label = { Text("Service *") }, modifier = Modifier.fillMaxWidth().menuAnchor(), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, shape = RoundedCornerShape(14.dp))
                 androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     catalog.forEach { d ->
-                        DropdownMenuItem(text = { Text(d.name) }, onClick = { service = d.id; expanded = false; if (label.isBlank()) label = d.name })
+                        DropdownMenuItem(text = { Text(d.name) }, onClick = {
+                            service = d.id; expanded = false
+                            if (label.isBlank() || label == lastAutoLabel) {
+                                label = d.name
+                                lastAutoLabel = d.name
+                            }
+                        })
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
             AppTextField(label, { label = it }, "Connection name", placeholder = "e.g. Work GitHub")
+            if (isWebhook) {
+                Spacer(Modifier.height(12.dp))
+                AppTextField(webhookUrl, { webhookUrl = it }, "Webhook URL (HTTPS) *", placeholder = "https://example.com/webhook")
+            }
             Spacer(Modifier.height(12.dp))
-            AppTextField(token, { token = it }, "Access token *", placeholder = "Paste token…", password = !showToken,
+            AppTextField(token, { token = it }, if (isWebhook) "Signing secret (optional)" else "Access token *", placeholder = if (isWebhook) "Optional HMAC secret" else "Paste token…", password = !showToken,
                 trailingIcon = { IconButton(onClick = { showToken = !showToken }, modifier = Modifier.size(48.dp)) { Icon(if (showToken) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Show token") } })
             Spacer(Modifier.height(14.dp))
             Text("Access mode", style = MaterialTheme.typography.titleSmall)
@@ -412,11 +450,19 @@ private fun AddConnectorSheet(api: ApiClient, catalog: List<ConnectorDef>, onDis
             }
             if (localError != null) { Spacer(Modifier.height(10.dp)); Text(localError!!, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(18.dp))
-            PrimaryButton("Connect", loading = busy, enabled = token.isNotBlank(), onClick = {
+            val canSubmit = if (isWebhook) webhookUrl.trim().startsWith("https://") else token.isNotBlank()
+            PrimaryButton("Connect", loading = busy, enabled = canSubmit, onClick = {
                 busy = true; localError = null
                 scope.launch {
                     try {
-                        val r = api.addConnector(service, label.trim().ifBlank { def?.name ?: service }, token.trim(), "", mode)
+                        val r = api.addConnector(
+                            service,
+                            label.trim().ifBlank { def?.name ?: service },
+                            token.trim(),
+                            "",
+                            mode,
+                            webhookUrl = if (isWebhook) webhookUrl.trim() else null
+                        )
                         if (r.connector != null) onSaved() else { localError = r.error ?: "Could not connect"; busy = false }
                     } catch (e: Exception) { localError = e.message; busy = false }
                 }
@@ -438,7 +484,7 @@ private fun EditConnectorSheet(api: ApiClient, c: Connector, def: ConnectorDef?,
     var busy by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Edit ${def?.name ?: c.service}", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(14.dp))
             AppTextField(label, { label = it }, "Connection name")
@@ -654,7 +700,7 @@ private fun KnowledgeAddSheet(onDismiss: () -> Unit, onSave: (String, String) ->
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Add to knowledge library", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
             AppTextField(title, { title = it }, "Title *", placeholder = "e.g. API conventions")

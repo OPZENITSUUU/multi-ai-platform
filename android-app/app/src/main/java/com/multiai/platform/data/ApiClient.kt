@@ -147,7 +147,9 @@ class ApiClient(val store: SessionStore) {
         try {
             client.newCall(request).execute().use { resp ->
                 val body = resp.body?.string() ?: ""
-                if (resp.code == 401 && !request.url.encodedPath.contains("/auth/login") && !request.url.encodedPath.contains("/auth/register")) {
+                if (resp.code == 401 && !request.url.encodedPath.contains("/auth/login") && !request.url.encodedPath.contains("/auth/register") && !request.url.encodedPath.contains("/auth/status")) {
+                    cookieJar.clear()
+                    store.clearSession()
                     AppState.onSessionExpired()
                 }
                 if (!resp.isSuccessful) {
@@ -209,7 +211,10 @@ class ApiClient(val store: SessionStore) {
     }
 
     // ---- typed helpers ----
+    suspend fun authStatus(): AuthStatusResponse = json.decodeFromString<AuthStatusResponse>(get("/api/auth/status"))
     suspend fun login(email: String, password: String): AuthResponse {
+        cookieJar.clear()
+        store.clearSession()
         val body = buildJsonObject { put("email", email.trim().lowercase()); put("password", password) }
         val res = json.decodeFromString<AuthResponse>(post("/api/auth/login", body))
         res.token?.takeIf { it.isNotBlank() }?.let { store.setAuthToken(it) }
@@ -217,6 +222,8 @@ class ApiClient(val store: SessionStore) {
         return res
     }
     suspend fun register(email: String, password: String, name: String): AuthResponse {
+        cookieJar.clear()
+        store.clearSession()
         val body = buildJsonObject { put("email", email.trim().lowercase()); put("password", password); put("name", name.trim()) }
         val res = json.decodeFromString<AuthResponse>(post("/api/auth/register", body))
         res.token?.takeIf { it.isNotBlank() }?.let { store.setAuthToken(it) }
@@ -368,10 +375,13 @@ class ApiClient(val store: SessionStore) {
     suspend fun usage(): UsageResponse = json.decodeFromString<UsageResponse>(get("/api/usage"))
 
     suspend fun connectors(): ConnectorsResponse = json.decodeFromString<ConnectorsResponse>(get("/api/connectors"))
-    suspend fun addConnector(service: String, label: String, token: String, scopes: String, mode: String): ConnectorResponse {
+    suspend fun addConnector(service: String, label: String, token: String, scopes: String, mode: String, webhookUrl: String? = null): ConnectorResponse {
         val body = buildJsonObject {
-            put("service", service); put("label", label); put("token", token)
-            if (scopes.isNotBlank()) put("scopes", scopes); put("mode", mode)
+            put("service", service); put("label", label)
+            if (token.isNotBlank()) put("token", token)
+            if (scopes.isNotBlank()) put("scopes", scopes)
+            put("mode", mode)
+            if (!webhookUrl.isNullOrBlank()) put("webhookUrl", webhookUrl.trim())
         }
         return json.decodeFromString<ConnectorResponse>(post("/api/connectors", body))
     }
@@ -394,7 +404,7 @@ class ApiClient(val store: SessionStore) {
         json.decodeFromString<GitHubCommitsResponse>(get("/api/github/commits?repo=${java.net.URLEncoder.encode(repo, "UTF-8")}"))
     suspend fun githubActions(repo: String): GitHubRunsResponse =
         json.decodeFromString<GitHubRunsResponse>(get("/api/github/actions?repo=${java.net.URLEncoder.encode(repo, "UTF-8")}"))
-    suspend fun githubRerunAction(repo: String, runId: Int): OkResponse {
+    suspend fun githubRerunAction(repo: String, runId: Long): OkResponse {
         val body = buildJsonObject { put("repo", repo); put("runId", runId) }
         return json.decodeFromString<OkResponse>(post("/api/github/actions/rerun", body))
     }

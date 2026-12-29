@@ -278,7 +278,18 @@ app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, upti
 app.get('/api/meta', authRequired, (req, res) => {
   res.json({
     version: VERSION,
-    providers: PROVIDER_DEFS.map(p => ({ id: p.id, name: p.name, type: p.type, docs: p.docs, defaultModel: p.defaultModel, keyless: !!p.keyless, builtin: !!p.builtin })),
+    providers: PROVIDER_DEFS.map(p => ({
+      id: p.id,
+      name: p.name,
+      type: p.type,
+      docs: p.docs,
+      baseUrl: p.baseUrl || '',
+      defaultModel: p.defaultModel,
+      keyless: !!p.keyless,
+      builtin: !!p.builtin,
+      noModelsEndpoint: !!p.noModelsEndpoint,
+      models: Array.isArray(p.models) ? p.models : []
+    })),
     agents: AGENT_ROLES,
     connectors: CONNECTOR_CATALOG
   });
