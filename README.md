@@ -72,7 +72,7 @@ APK outputs:
 
 ## Version
 
-- Android `1.2.0` (versionCode 5) — auth flow and data model updates.
+- Android `1.2.1` (versionCode 6) — Android package refresh; includes the latest source commit.
 - Backend `1.0.0`.
 
 ## Tests
