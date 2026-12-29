@@ -72,7 +72,7 @@ APK outputs:
 
 ## Version
 
-- Android `1.0.1` (versionCode 2) — splash/font crash fixes ke baad.
+- Android `1.2.0` (versionCode 5) — auth flow and data model updates.
 - Backend `1.0.0`.
 
 ## Tests

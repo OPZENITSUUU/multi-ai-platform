@@ -316,7 +316,7 @@ fun SettingsScreen(
                     Column {
                         Text("About", style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(6.dp))
-                        Text("Multi-AI Platform Android v1.1.1 (4)", style = MaterialTheme.typography.bodyMedium)
+                        Text("Multi-AI Platform Android v1.2.0 (5)", style = MaterialTheme.typography.bodyMedium)
                         Text("Native Kotlin + Jetpack Compose app. No WebView — every screen is a real Android screen talking to your server API.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -349,7 +349,7 @@ fun UpdateCenterScreen(api: ApiClient, store: SessionStore, onBack: (() -> Unit)
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val currentVersion = "1.1.1"
+    val currentVersion = "1.2.0"
 
     fun load() {
         scope.launch {
