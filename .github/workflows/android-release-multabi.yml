@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag matching android-app versionName (for example v1.1.0)
+        description: Release tag matching android-app versionName (for example v1.2.0)
         required: true
         type: string
-        default: v1.1.0
+        default: v1.2.0
       source_ref:
         description: Branch, tag, or commit to build
         required: true
@@ -57,7 +57,7 @@ jobs:
             'build-tools;34.0.0' \
             'build-tools;35.0.0'
 
-      - name: Require and decode the existing Android release key
+      - name: Require and decode the configured Android release key
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -123,7 +123,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           mkdir -p "$ASSETS_DIR"
 
-          EXPECTED_CERT_SHA256='54245d3604256b8a09431eaabc512ee02364a1f427030679dd79bb38921be8f5'
+          EXPECTED_CERT_SHA256='2b7deabef723cdc94902cfad3a833d4c07c12c3262535f15859b48bfa4b07dbf'
           declare -A APK_MAP=(
             [app-arm64-v8a-release.apk]='MultiAI-Platform-arm64-v8a.apk'
             [app-armeabi-v7a-release.apk]='MultiAI-Platform-armeabi-v7a.apk'
@@ -139,7 +139,7 @@ jobs:
             }
             cert_sha256="$("$APKSIGNER" verify --print-certs "$source_apk" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF; exit}')"
             if [[ "$cert_sha256" != "$EXPECTED_CERT_SHA256" ]]; then
-              echo "Signing certificate mismatch in $source_name; expected the v1.0.1 release identity." >&2
+              echo "Signing certificate mismatch in $source_name; expected the v1.1.0 release identity." >&2
               exit 1
             fi
             cp "$source_apk" "$ASSETS_DIR/${APK_MAP[$source_name]}"
@@ -186,7 +186,7 @@ jobs:
           - \`MultiAI-Platform-armeabi-v7a.apk\` — ARMv7 32-bit devices
           - \`MultiAI-Platform-universal.apk\` — universal APK
 
-          All APKs are signed with the existing v1.0.1 release certificate. See \`SHA256SUMS.txt\` for checksums.
+          All APKs are signed with the configured v1.1.0 release certificate. See \`SHA256SUMS.txt\` for checksums.
           EOF
           gh release create "$RELEASE_TAG" \
             "$RELEASE_ASSETS_DIR/MultiAI-Platform-arm64-v8a.apk" \
