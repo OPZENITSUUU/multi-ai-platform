@@ -117,8 +117,13 @@ function setCookieWithPartition(res, name, value, { httpOnly, secure, sameSite, 
   res.append('Set-Cookie', parts.join('; '));
 }
 
+function isHttpsRequest(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || proto === 'https' || isProd;
+}
+
 function clearAuthCookies(req, res) {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || isProd;
+  const isHttps = isHttpsRequest(req);
   const parts = (name) => {
     const p = [`${name}=`, 'Path=/', 'Max-Age=0', `SameSite=${isHttps ? 'None' : 'Lax'}`];
     if (isHttps) { p.push('Secure', 'Partitioned'); }
@@ -133,7 +138,7 @@ function issueSession(req, res, user) {
   const token = signToken({ sub: user.id, sid, email: user.email, role: user.role }, tokenSecret(), 7 * 24 * 3600);
   const exp = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
   q.run('INSERT INTO sessions(id, user_id, token_hash, ip, user_agent, expires_at) VALUES (?,?,?,?,?,?)', sid, user.id, sha256(token), req.ip, (req.headers['user-agent'] || '').slice(0, 200), exp);
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || isProd;
+  const isHttps = isHttpsRequest(req);
   const maxAge = 7 * 24 * 3600 * 1000;
   setCookieWithPartition(res, 'session', token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? 'None' : 'Lax', path: '/', maxAge, partitioned: isHttps });
   const csrf = randomId(24);
@@ -192,8 +197,14 @@ function requireRole(...roles) {
 }
 
 app.use('/api', (req, res, next) => {
-  if (req.path.startsWith('/auth/register') || req.path.startsWith('/auth/login')) return next();
+  if (req.path.startsWith('/auth/register') || req.path.startsWith('/auth/login') || req.path === '/auth/status') return next();
   return csrfGuard(req, res, next);
+});
+
+app.get('/api/auth/status', (req, res) => {
+  const count = q.get('SELECT COUNT(*) AS c FROM users').c;
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({ hasUsers: count > 0 });
 });
 
 app.post('/api/auth/register', rateLimit(15 * 60 * 1000, 15, 'register'), async (req, res) => {
@@ -353,11 +364,14 @@ app.get('/api/providers/:id/models', authRequired, async (req, res) => {
   } catch (e) { res.status(400).json({ error: classifyError(e).label + ': ' + e.message }); }
 });
 app.post('/api/providers/builtin/ensure', authRequired, (req, res) => {
-  // Ensure the zero-config built-in account exists for this user (key comes from server env, never the browser).
+  // Only provision the built-in account if a server-side OPENAI_API_KEY is configured.
+  if (!process.env.OPENAI_API_KEY) {
+    return res.json({ account: null, skipped: true });
+  }
   let row = q.get('SELECT * FROM provider_accounts WHERE user_id=? AND provider=? ORDER BY id LIMIT 1', req.user.id, 'builtin');
   if (!row) {
     const info = q.run('INSERT INTO provider_accounts(user_id, provider, label, enc_key, base_url, default_model, priority, enabled, status) VALUES (?,?,?,?,?,?,?,?,?)',
-      req.user.id, 'builtin', 'Manus Built-in AI', null, '', 'gpt-6-luna', 1, 1, 'untested');
+      req.user.id, 'builtin', 'Platform Built-in AI', null, '', 'gpt-4o-mini', 1, 1, 'untested');
     row = q.get('SELECT * FROM provider_accounts WHERE id=?', info.lastInsertRowid);
   }
   res.json({ account: publicAccount(row) });
@@ -373,10 +387,16 @@ app.get('/api/conversations', authRequired, (req, res) => {
 app.post('/api/conversations', authRequired, (req, res) => {
   const { title, provider, model, accountId, systemPrompt, temperature, maxTokens, folder, projectId, mode } = req.body || {};
   const cleanMode = mode === 'coding' ? 'coding' : 'chat';
+  let safeProjectId = null;
+  if (projectId) {
+    const p = q.get('SELECT id FROM projects WHERE id=? AND user_id=?', projectId, req.user.id);
+    if (!p) return res.status(404).json({ error: 'Linked project not found.' });
+    safeProjectId = p.id;
+  }
   const info = q.run('INSERT INTO conversations(user_id, title, provider, model, account_id, system_prompt, temperature, max_tokens, folder, project_id, mode) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     req.user.id, String(title || (cleanMode === 'coding' ? 'New coding session' : 'New conversation')).slice(0, 200), provider || '', model || '', accountId || null,
     String(systemPrompt || '').slice(0, 8000), Number.isFinite(+temperature) ? +temperature : (cleanMode === 'coding' ? 0.2 : 0.7),
-    Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : (cleanMode === 'coding' ? 8192 : 4096), String(folder || '').slice(0, 100), projectId || null, cleanMode);
+    Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : (cleanMode === 'coding' ? 8192 : 4096), String(folder || '').slice(0, 100), safeProjectId, cleanMode);
   res.status(201).json({ conversation: q.get('SELECT * FROM conversations WHERE id=?', info.lastInsertRowid) });
 });
 app.get('/api/conversations/:id', authRequired, (req, res) => {
@@ -390,6 +410,15 @@ app.patch('/api/conversations/:id', authRequired, (req, res) => {
   if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
   const { title, folder, provider, model, accountId, systemPrompt, temperature, maxTokens, projectId, mode } = req.body || {};
   const nextMode = mode !== undefined ? (mode === 'coding' ? 'coding' : 'chat') : (conv.mode || 'chat');
+  let nextProjectId = conv.project_id;
+  if (projectId !== undefined) {
+    if (!projectId) nextProjectId = null;
+    else {
+      const p = q.get('SELECT id FROM projects WHERE id=? AND user_id=?', projectId, req.user.id);
+      if (!p) return res.status(404).json({ error: 'Linked project not found.' });
+      nextProjectId = p.id;
+    }
+  }
   q.run(`UPDATE conversations SET title=?, folder=?, provider=?, model=?, account_id=?, system_prompt=?, temperature=?, max_tokens=?, project_id=?, mode=?, updated_at=datetime('now') WHERE id=?`,
     title !== undefined ? String(title).slice(0, 200) : conv.title,
     folder !== undefined ? String(folder).slice(0, 100) : conv.folder,
@@ -399,20 +428,21 @@ app.patch('/api/conversations/:id', authRequired, (req, res) => {
     systemPrompt !== undefined ? String(systemPrompt).slice(0, 8000) : conv.system_prompt,
     temperature !== undefined && Number.isFinite(+temperature) ? +temperature : conv.temperature,
     maxTokens !== undefined && Number.isFinite(+maxTokens) ? Math.min(128000, +maxTokens) : conv.max_tokens,
-    projectId !== undefined ? (projectId || null) : conv.project_id,
+    nextProjectId,
     nextMode,
     conv.id);
   res.json({ conversation: q.get('SELECT * FROM conversations WHERE id=?', conv.id) });
 });
 app.delete('/api/conversations/:id', authRequired, (req, res) => {
-  q.run('DELETE FROM conversations WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  const info = q.run('DELETE FROM conversations WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: 'Conversation not found.' });
   res.json({ ok: true });
 });
 app.post('/api/conversations/:id/branch', authRequired, (req, res) => {
   const conv = q.get('SELECT * FROM conversations WHERE id=? AND user_id=?', req.params.id, req.user.id);
   if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
-  const info = q.run('INSERT INTO conversations(user_id, title, provider, model, account_id, system_prompt, temperature, max_tokens, folder, project_id, parent_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-    req.user.id, `${conv.title} (branch)`.slice(0, 200), conv.provider, conv.model, conv.account_id, conv.system_prompt, conv.temperature, conv.max_tokens, conv.folder, conv.project_id, conv.id);
+  const info = q.run('INSERT INTO conversations(user_id, title, provider, model, account_id, system_prompt, temperature, max_tokens, folder, project_id, parent_id, mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    req.user.id, `${conv.title} (branch)`.slice(0, 200), conv.provider, conv.model, conv.account_id, conv.system_prompt, conv.temperature, conv.max_tokens, conv.folder, conv.project_id, conv.id, conv.mode || 'chat');
   const msgs = q.all('SELECT * FROM messages WHERE conversation_id=? ORDER BY id ASC', conv.id);
   for (const m of msgs) q.run('INSERT INTO messages(conversation_id, user_id, role, content, provider, model, account_id, tokens_in, tokens_out, cost_usd) VALUES (?,?,?,?,?,?,?,?,?,?)',
     info.lastInsertRowid, req.user.id, m.role, m.content, m.provider, m.model, m.account_id, m.tokens_in, m.tokens_out, m.cost_usd);
@@ -539,7 +569,11 @@ app.get('/api/projects/:id', authRequired, (req, res) => {
   const files = q.all('SELECT id, path, language, updated_at, LENGTH(content) AS size FROM project_files WHERE project_id=? ORDER BY path', p.id);
   res.json({ project: p, files });
 });
-app.delete('/api/projects/:id', authRequired, (req, res) => { q.run('DELETE FROM projects WHERE id=? AND user_id=?', req.params.id, req.user.id); res.json({ ok: true }); });
+app.delete('/api/projects/:id', authRequired, (req, res) => {
+  const info = q.run('DELETE FROM projects WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: 'Project not found.' });
+  res.json({ ok: true });
+});
 app.get('/api/projects/:id/files', authRequired, (req, res) => {
   const p = q.get('SELECT id FROM projects WHERE id=? AND user_id=?', req.params.id, req.user.id);
   if (!p) return res.status(404).json({ error: 'Project not found.' });
@@ -598,12 +632,15 @@ app.post('/api/workspace/check', authRequired, rateLimit(60 * 1000, 60, 'check')
       if (/console\.log/.test(line)) issues.push({ line: i + 1, level: 'info', message: 'console.log left in code.' });
       if (/\bvar\s+\w+/.test(line)) issues.push({ line: i + 1, level: 'info', message: 'Prefer const/let over var.' });
     });
-    // crude bracket balance
-    const open = (code.match(/\{/g) || []).length, close = (code.match(/\}/g) || []).length;
-    if (open !== close) issues.push({ line: 0, level: 'error', message: `Unbalanced braces: ${open} opening vs ${close} closing.` });
+    const pairs = [['{', '}', 'braces'], ['(', ')', 'parentheses'], ['[', ']', 'brackets']];
+    for (const [o, c, name] of pairs) {
+      const open = (code.match(new RegExp(`\\${o}`, 'g')) || []).length;
+      const close = (code.match(new RegExp(`\\${c}`, 'g')) || []).length;
+      if (open !== close) issues.push({ line: 0, level: 'error', message: `Unbalanced ${name}: ${open} opening vs ${close} closing.` });
+    }
   }
-  if (/password\s*=\s*['"][^'"]+['"]|api[_-]?key\s*=\s*['"][^'"]+['"]/i.test(code)) issues.push({ line: 0, level: 'error', message: 'Possible hardcoded secret detected. Move secrets to environment variables.' });
-  res.json({ ok: !issues.some(i => i.level === 'error'), issues, lines: lines.length, note: 'Static checks only. Untrusted code is never executed on the production server; run tests in your own sandbox/CI.' });
+  if (/password\s*=\s*['"][^'"]{4,}['"]|api[_-]?key\s*=\s*['"][^'"]{8,}['"]/i.test(code)) issues.push({ line: 0, level: 'error', message: 'Possible hardcoded secret detected. Move secrets to environment variables.' });
+  res.json({ ok: !issues.some(i => i.level === 'error'), issues, lines: lines.length, note: 'Static checks only. Untrusted code is never executed on the server; run tests in your own sandbox/CI.' });
 });
 
 // ---------- Tasks (orchestration) ----------
@@ -653,7 +690,11 @@ app.post('/api/tasks/:id/cancel', authRequired, (req, res) => {
   q.run(`UPDATE tasks SET status='cancelled', updated_at=datetime('now') WHERE id=? AND status='running'`, t.id);
   res.json({ ok: true });
 });
-app.delete('/api/tasks/:id', authRequired, (req, res) => { q.run('DELETE FROM tasks WHERE id=? AND user_id=?', req.params.id, req.user.id); res.json({ ok: true }); });
+app.delete('/api/tasks/:id', authRequired, (req, res) => {
+  const info = q.run('DELETE FROM tasks WHERE id=? AND user_id=?', req.params.id, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: 'Task not found.' });
+  res.json({ ok: true });
+});
 
 // ---------- Usage ----------
 app.get('/api/usage', authRequired, (req, res) => {
@@ -848,9 +889,11 @@ app.post('/api/updates/apply', authRequired, requireRole('admin'), (req, res) =>
 app.post('/api/admin/releases', authRequired, requireRole('admin'), (req, res) => {
   const { version, notes, mandatory } = req.body || {};
   if (!version) return res.status(400).json({ error: 'version is required.' });
-  const checksum = sha256(`${version}:${notes || ''}:${new Date().toISOString()}`);
-  q.run('INSERT INTO releases(version, notes, mandatory, checksum) VALUES (?,?,?,?) ON CONFLICT(version) DO UPDATE SET notes=excluded.notes, mandatory=excluded.mandatory, checksum=excluded.checksum',
-    version, String(notes || '').slice(0, 4000), mandatory ? 1 : 0, checksum);
+  const cleanNotes = String(notes || '').slice(0, 4000);
+  const publishedAt = new Date().toISOString();
+  const checksum = sha256(`${version}:${cleanNotes}:${publishedAt}`);
+  q.run('INSERT INTO releases(version, notes, mandatory, checksum, published_at) VALUES (?,?,?,?,?) ON CONFLICT(version) DO UPDATE SET notes=excluded.notes, mandatory=excluded.mandatory, checksum=excluded.checksum, published_at=excluded.published_at',
+    version, cleanNotes, mandatory ? 1 : 0, checksum, publishedAt);
   audit(req.user.id, 'release.publish', version, '', req);
   res.status(201).json({ release: q.get('SELECT * FROM releases WHERE version=?', version) });
 });

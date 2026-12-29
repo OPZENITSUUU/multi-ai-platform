@@ -4,24 +4,43 @@ import crypto from 'node:crypto';
 import { providerDef } from './providers.js';
 
 export const CONNECTOR_CATALOG = [
+  // Development
   { id: 'github', name: 'GitHub', category: 'Development', icon: 'github', auth: 'token', docs: 'Personal Access Token (Contents, Pull requests, Issues, Actions).', capabilities: ['repos', 'files', 'branches', 'commits', 'pull-requests', 'issues', 'actions'], implemented: true },
   { id: 'gitlab', name: 'GitLab', category: 'Development', icon: 'gitlab', auth: 'token', docs: 'GitLab Personal Access Token (read_api or api scope).', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'bitbucket', name: 'Bitbucket', category: 'Development', icon: 'git', auth: 'token', docs: 'Bitbucket Repository or Workspace Access Token.', capabilities: ['verify', 'profile'], implemented: true },
   { id: 'vercel', name: 'Vercel', category: 'Development', icon: 'vercel', auth: 'token', docs: 'Vercel Personal Access Token from Account Settings → Tokens.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'netlify', name: 'Netlify', category: 'Development', icon: 'netlify', auth: 'token', docs: 'Netlify Personal Access Token from User Settings → Applications.', capabilities: ['verify', 'profile'], implemented: true },
   { id: 'cloudflare', name: 'Cloudflare', category: 'Development', icon: 'cloud', auth: 'token', docs: 'Cloudflare API Token with verification permission.', capabilities: ['verify'], implemented: true },
-  { id: 'custom-webhook', name: 'Custom Webhook', category: 'Webhooks & Apps', icon: 'webhook', auth: 'webhook', docs: 'HTTPS endpoint to receive live JSON events from this app (task completions, chat alerts, test pings).', capabilities: ['webhook', 'events'], implemented: true },
+  { id: 'huggingface', name: 'Hugging Face', category: 'Development', icon: 'huggingface', auth: 'token', docs: 'Hugging Face Access Token (hf_…) from Settings → Access Tokens.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'sentry', name: 'Sentry', category: 'Development', icon: 'sentry', auth: 'token', docs: 'Sentry User Auth Token (sntrys_…) from Developer Settings.', capabilities: ['verify', 'errors'], implemented: true },
+
+  // Productivity
   { id: 'slack', name: 'Slack', category: 'Productivity', icon: 'slack', auth: 'token', docs: 'Bot User OAuth Token (xoxb-…).', capabilities: ['verify', 'auth'], implemented: true },
   { id: 'discord', name: 'Discord', category: 'Productivity', icon: 'discord', auth: 'token', docs: 'Discord Bot Token from the Developer Portal.', capabilities: ['verify', 'bot'], implemented: true },
+  { id: 'telegram', name: 'Telegram Bot', category: 'Productivity', icon: 'telegram', auth: 'token', docs: 'Telegram Bot Token from @BotFather.', capabilities: ['verify', 'bot'], implemented: true },
   { id: 'notion', name: 'Notion', category: 'Productivity', icon: 'notion', auth: 'token', docs: 'Internal integration secret (ntn_… or secret_…).', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'airtable', name: 'Airtable', category: 'Productivity', icon: 'airtable', auth: 'token', docs: 'Airtable Personal Access Token (pat…).', capabilities: ['verify', 'profile'], implemented: true },
+
+  // Project Management
   { id: 'linear', name: 'Linear', category: 'Project Management', icon: 'linear', auth: 'token', docs: 'Linear Personal API Key from Settings → API.', capabilities: ['verify', 'profile'], implemented: true },
-  { id: 'figma', name: 'Figma', category: 'Design & Storage', icon: 'figma', auth: 'token', docs: 'Figma Personal Access Token from Settings → Security.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'asana', name: 'Asana', category: 'Project Management', icon: 'check', auth: 'token', docs: 'Asana Personal Access Token from Developer Console.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'todoist', name: 'Todoist', category: 'Project Management', icon: 'todoist', auth: 'token', docs: 'Todoist API Token from Settings → Integrations → Developer.', capabilities: ['verify', 'projects'], implemented: true },
   { id: 'jira', name: 'Jira', category: 'Project Management', icon: 'ticket', auth: 'token', docs: 'Atlassian API token (email + token).', capabilities: ['issues'], implemented: false, note: 'Token vault ready; live API client planned.' },
   { id: 'trello', name: 'Trello', category: 'Project Management', icon: 'board', auth: 'token', docs: 'API key + token.', capabilities: ['boards', 'cards'], implemented: false, note: 'Token vault ready; live API client planned.' },
-  { id: 'asana', name: 'Asana', category: 'Project Management', icon: 'check', auth: 'token', docs: 'Personal access token.', capabilities: ['tasks'], implemented: false, note: 'Token vault ready; live API client planned.' },
-  { id: 'bitbucket', name: 'Bitbucket', category: 'Development', icon: 'git', auth: 'token', docs: 'App password with repository access.', capabilities: ['repos', 'pull-requests'], implemented: false, note: 'Token vault ready; live API client planned.' },
-  { id: 'supabase', name: 'Supabase', category: 'Design & Storage', icon: 'database', auth: 'token', docs: 'Personal access token.', capabilities: ['projects', 'database'], implemented: false, note: 'Token vault ready; live API client planned.' },
-  { id: 'google-drive', name: 'Google Drive', category: 'Productivity', icon: 'folder', auth: 'oauth', docs: 'Google OAuth 2.0 client credentials.', capabilities: ['files'], implemented: false, note: 'Requires Google OAuth app setup.' },
-  { id: 'dropbox', name: 'Dropbox', category: 'Design & Storage', icon: 'cloud', auth: 'token', docs: 'Scoped access token.', capabilities: ['files'], implemented: false, note: 'Token vault ready; live API client planned.' },
-  { id: 'aws', name: 'AWS', category: 'Design & Storage', icon: 'server', auth: 'token', docs: 'Least-privilege IAM access key.', capabilities: ['s3', 'ec2'], implemented: false, note: 'Token vault ready; live API client planned.' }
+
+  // Design & Storage
+  { id: 'figma', name: 'Figma', category: 'Design & Storage', icon: 'figma', auth: 'token', docs: 'Figma Personal Access Token from Settings → Security.', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'supabase', name: 'Supabase', category: 'Design & Storage', icon: 'database', auth: 'token', docs: 'Supabase Management API Personal Access Token (sbp_…).', capabilities: ['verify', 'projects'], implemented: true },
+  { id: 'dropbox', name: 'Dropbox', category: 'Design & Storage', icon: 'dropbox', auth: 'token', docs: 'Dropbox Scoped Access Token (account_info.read).', capabilities: ['verify', 'profile'], implemented: true },
+  { id: 'google-drive', name: 'Google Drive', category: 'Design & Storage', icon: 'folder', auth: 'oauth', docs: 'Google OAuth 2.0 client credentials.', capabilities: ['files'], implemented: false, note: 'Requires Google OAuth app setup.' },
+  { id: 'aws', name: 'AWS', category: 'Design & Storage', icon: 'server', auth: 'token', docs: 'Least-privilege IAM access key.', capabilities: ['s3', 'ec2'], implemented: false, note: 'Token vault ready; live API client planned.' },
+
+  // Payments & Business
+  { id: 'stripe', name: 'Stripe', category: 'Payments & Business', icon: 'stripe', auth: 'token', docs: 'Stripe Restricted API Key (rk_…) with read-only account permission.', capabilities: ['verify', 'account'], implemented: true },
+
+  // Webhooks & Apps
+  { id: 'resend', name: 'Resend', category: 'Webhooks & Apps', icon: 'resend', auth: 'token', docs: 'Resend API Key (re_…) for transactional email domains.', capabilities: ['verify', 'domains'], implemented: true },
+  { id: 'custom-webhook', name: 'Custom Webhook', category: 'Webhooks & Apps', icon: 'webhook', auth: 'webhook', docs: 'HTTPS endpoint to receive live HMAC-signed JSON events from this app.', capabilities: ['webhook', 'events'], implemented: true }
 ];
 
 export const connectorDef = (id) => CONNECTOR_CATALOG.find(c => c.id === id) || null;
@@ -33,7 +52,8 @@ export function assertSafeBaseUrl(raw) {
   if (!['http:', 'https:'].includes(u.protocol)) throw new Error('URL must start with http:// or https://');
   const host = u.hostname.toLowerCase();
   const isPrivate = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1|\[::1\])/.test(host) || host.endsWith('.local') || host.endsWith('.internal');
-  const allowLocal = process.env.ALLOW_LOCAL_PROVIDERS === '1' || host === 'localhost' || host.startsWith('127.');
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowLocal = process.env.ALLOW_LOCAL_PROVIDERS === '1' || (!isProd && (host === 'localhost' || host.startsWith('127.')));
   if (isPrivate && !allowLocal) throw new Error('URL points to a private or internal address. Set ALLOW_LOCAL_PROVIDERS=1 on the server to allow local endpoints.');
   if (u.username || u.password) throw new Error('URL must not embed credentials.');
   return u.toString().replace(/\/$/, '');
@@ -142,7 +162,7 @@ export const github = {
   }
 };
 
-// ---------- Live verification across implemented integrations ----------
+// ---------- Live verification across all 22 implemented integrations ----------
 export async function verifyConnector(service, token, meta = {}) {
   switch (service) {
     case 'github':
@@ -153,17 +173,41 @@ export async function verifyConnector(service, token, meta = {}) {
       const j = await r.json();
       return { username: j.username, name: j.name };
     }
+    case 'bitbucket': {
+      const r = await fetchWithTimeout('https://api.bitbucket.org/2.0/user', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Bitbucket ${r.status}`);
+      const j = await r.json();
+      return { username: j.username, name: j.display_name || '' };
+    }
     case 'vercel': {
       const r = await fetchWithTimeout('https://api.vercel.com/v2/user', { headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error(`Vercel ${r.status}`);
       const j = await r.json();
       return { username: j.user?.username || j.username, name: j.user?.name || '' };
     }
+    case 'netlify': {
+      const r = await fetchWithTimeout('https://api.netlify.com/api/v1/user', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Netlify ${r.status}`);
+      const j = await r.json();
+      return { email: j.email, name: j.full_name || '' };
+    }
     case 'cloudflare': {
       const r = await fetchWithTimeout('https://api.cloudflare.com/client/v4/user/tokens/verify', { headers: { Authorization: `Bearer ${token}` } });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.success) throw new Error(j.errors?.[0]?.message || `Cloudflare ${r.status}`);
       return { status: j.result?.status || 'active' };
+    }
+    case 'huggingface': {
+      const r = await fetchWithTimeout('https://huggingface.co/api/whoami-v2', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Hugging Face ${r.status}`);
+      const j = await r.json();
+      return { name: j.name, type: j.type };
+    }
+    case 'sentry': {
+      const r = await fetchWithTimeout('https://sentry.io/api/0/', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Sentry ${r.status}`);
+      const j = await r.json();
+      return { user: j.user?.email || j.user?.username || 'verified' };
     }
     case 'slack': {
       const r = await fetchWithTimeout('https://slack.com/api/auth.test', { headers: { Authorization: `Bearer ${token}` } });
@@ -177,17 +221,23 @@ export async function verifyConnector(service, token, meta = {}) {
       const j = await r.json();
       return { username: j.username, id: j.id };
     }
+    case 'telegram': {
+      const r = await fetchWithTimeout(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`, {});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.description || `Telegram ${r.status}`);
+      return { username: j.result?.username, name: j.result?.first_name };
+    }
     case 'notion': {
       const r = await fetchWithTimeout('https://api.notion.com/v1/users/me', { headers: { Authorization: `Bearer ${token}`, 'Notion-Version': '2022-06-28' } });
       if (!r.ok) throw new Error(`Notion ${r.status}`);
       const j = await r.json();
       return { name: j.name, type: j.type };
     }
-    case 'figma': {
-      const r = await fetchWithTimeout('https://api.figma.com/v1/me', { headers: { 'X-Figma-Token': token } });
-      if (!r.ok) throw new Error(`Figma ${r.status}`);
+    case 'airtable': {
+      const r = await fetchWithTimeout('https://api.airtable.com/v0/meta/whoami', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Airtable ${r.status}`);
       const j = await r.json();
-      return { handle: j.handle, email: j.email };
+      return { id: j.id, email: j.email || '' };
     }
     case 'linear': {
       const r = await fetchWithTimeout('https://api.linear.app/graphql', {
@@ -198,6 +248,51 @@ export async function verifyConnector(service, token, meta = {}) {
       const j = await r.json();
       if (j.errors) throw new Error(j.errors[0]?.message || 'Linear authentication failed.');
       return j.data?.viewer || {};
+    }
+    case 'asana': {
+      const r = await fetchWithTimeout('https://app.asana.com/api/1.0/users/me', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Asana ${r.status}`);
+      const j = await r.json();
+      return { name: j.data?.name, email: j.data?.email };
+    }
+    case 'todoist': {
+      const r = await fetchWithTimeout('https://api.todoist.com/rest/v2/projects', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Todoist ${r.status}`);
+      const j = await r.json();
+      return { projects: Array.isArray(j) ? j.length : 0 };
+    }
+    case 'figma': {
+      const r = await fetchWithTimeout('https://api.figma.com/v1/me', { headers: { 'X-Figma-Token': token } });
+      if (!r.ok) throw new Error(`Figma ${r.status}`);
+      const j = await r.json();
+      return { handle: j.handle, email: j.email };
+    }
+    case 'supabase': {
+      const r = await fetchWithTimeout('https://api.supabase.com/v1/projects', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Supabase ${r.status}`);
+      const j = await r.json();
+      return { projects: Array.isArray(j) ? j.length : 0 };
+    }
+    case 'dropbox': {
+      const r = await fetchWithTimeout('https://api.dropboxapi.com/2/users/get_current_account', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!r.ok) throw new Error(`Dropbox ${r.status}`);
+      const j = await r.json();
+      return { email: j.email, name: j.name?.display_name || '' };
+    }
+    case 'stripe': {
+      const r = await fetchWithTimeout('https://api.stripe.com/v1/account', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Stripe ${r.status}`);
+      const j = await r.json();
+      return { id: j.id, country: j.country, email: j.email || '' };
+    }
+    case 'resend': {
+      const r = await fetchWithTimeout('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Resend ${r.status}`);
+      const j = await r.json();
+      return { domains: Array.isArray(j.data) ? j.data.length : 0 };
     }
     case 'custom-webhook': {
       const url = meta?.webhookUrl;

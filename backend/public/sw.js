@@ -1,5 +1,15 @@
-const CACHE = 'multi-ai-v5-orange-liquid';
-const ASSETS = ['/', '/index.html', '/styles.css?v=5', '/app.js?v=5', '/icon.svg?v=5', '/manifest.webmanifest?v=5'];
+const CACHE = 'multi-ai-v6-studio-glass';
+const ASSETS = [
+  '/',
+  '/index.html',
+  '/styles.css?v=6',
+  '/app.js?v=6',
+  '/icon.svg?v=6',
+  '/manifest.webmanifest?v=6',
+  '/assets/sunset-glass-bg.jpg?v=6',
+  '/assets/ember-glass-bg.jpg?v=6',
+  '/assets/auth-hero-art.jpg?v=6'
+];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

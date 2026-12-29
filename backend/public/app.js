@@ -14,10 +14,38 @@ function readCookie(name) {
   return m ? decodeURIComponent(m[1]) : '';
 }
 
+const AUTH_TOKEN_KEY = 'mai-auth-token';
+const CSRF_TOKEN_KEY = 'mai-csrf-token';
+
+function loadSessionTokens() {
+  try {
+    return {
+      authToken: sessionStorage.getItem(AUTH_TOKEN_KEY) || '',
+      csrfToken: sessionStorage.getItem(CSRF_TOKEN_KEY) || ''
+    };
+  } catch {
+    return { authToken: '', csrfToken: '' };
+  }
+}
+
+function saveSessionTokens(authToken, csrfToken) {
+  if (typeof authToken === 'string') {
+    state.authToken = authToken;
+    try { authToken ? sessionStorage.setItem(AUTH_TOKEN_KEY, authToken) : sessionStorage.removeItem(AUTH_TOKEN_KEY); } catch {}
+  }
+  if (typeof csrfToken === 'string') {
+    state.csrfToken = csrfToken;
+    try { csrfToken ? sessionStorage.setItem(CSRF_TOKEN_KEY, csrfToken) : sessionStorage.removeItem(CSRF_TOKEN_KEY); } catch {}
+  }
+}
+
+const initialTokens = loadSessionTokens();
+
 const state = {
   user: null,
-  authToken: '', // In-memory Bearer token (never persisted in localStorage)
-  csrfToken: '',
+  authToken: initialTokens.authToken, // Tab-scoped sessionStorage Bearer token for embedded previews
+  csrfToken: initialTokens.csrfToken,
+  noUsersYet: false,
   meta: null,
   accounts: [],
   conversations: [],
@@ -61,7 +89,12 @@ async function api(path, opts = {}) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
-  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    if (res.status === 401 && !/^\/api\/auth\/(login|register)/.test(path)) {
+      saveSessionTokens('', '');
+    }
+    throw new Error(data?.error || `Request failed (${res.status})`);
+  }
   return data;
 }
 
@@ -284,14 +317,24 @@ function connectorIconSvg(name) {
   const map = {
     github: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>',
     gitlab: '<path d="M22 13.3L12 21 2 13.3l3-9.3 3.5 7h7L19 4z"/>',
+    git: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 15V9a3 3 0 0 0-3-3H9"/>',
     vercel: '<polygon points="12 4 21 20 3 20"/>',
+    netlify: '<polygon points="12 2 22 12 12 22 2 12"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="12" y1="7" x2="12" y2="17"/>',
     cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+    huggingface: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/>',
+    sentry: '<path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
     webhook: '<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>',
     slack: '<rect x="13" y="2" width="3" height="8" rx="1.5"/><path d="M19 8.5V10h1.5A1.5 1.5 0 1 0 19 8.5"/><rect x="8" y="14" width="3" height="8" rx="1.5"/><path d="M5 15.5V14H3.5A1.5 1.5 0 1 0 5 15.5"/>',
     discord: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    telegram: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
     notion: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+    airtable: '<polygon points="12 3 21 7.5 12 12 3 7.5 12 3"/><polyline points="3 12 12 16.5 21 12"/><polyline points="3 16.5 12 21 21 16.5"/>',
     linear: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    todoist: '<circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/>',
     figma: '<path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z"/><path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z"/><path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z"/>',
+    dropbox: '<polygon points="7.5 4 12 7 7.5 10 3 7 7.5 4"/><polygon points="16.5 4 21 7 16.5 10 12 7 16.5 4"/><polygon points="7.5 10 12 13 7.5 16 3 13 7.5 10"/><polygon points="16.5 10 21 13 16.5 16 12 13 16.5 10"/><polyline points="7.5 17 12 20 16.5 17"/>',
+    stripe: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
+    resend: '<rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/>',
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>',
     board: '<rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>',
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
@@ -354,11 +397,19 @@ async function boot() {
   try {
     const me = await api('/api/auth/me');
     state.user = me.user;
-    if (me.csrf) state.csrfToken = me.csrf;
+    if (me.csrf) saveSessionTokens(undefined, me.csrf);
     enterApp();
   } catch {
     $('#boot').classList.add('hidden');
     $('#authView').classList.remove('hidden');
+    try {
+      const res = await fetch('/api/auth/status', { cache: 'no-store' });
+      const status = res.ok ? await res.json() : null;
+      state.noUsersYet = status && status.hasUsers === false;
+      setAuthMode(state.noUsersYet ? 'register' : 'login');
+    } catch {
+      setAuthMode('login');
+    }
   }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -392,6 +443,14 @@ async function loadMeta() {
   } catch (e) { console.warn('meta', e); }
 }
 
+function updatePwCounter() {
+  const counter = $('#pwCounter');
+  if (!counter) return;
+  const len = ($('#authPassword').value || '').length;
+  counter.textContent = `${len} / 10+`;
+  counter.classList.toggle('ready', len >= 10);
+}
+
 function setAuthMode(mode) {
   state.authMode = mode;
   const isReg = mode === 'register';
@@ -401,16 +460,19 @@ function setAuthMode(mode) {
   $('#tabRegister').setAttribute('aria-selected', String(isReg));
   $('#nameField').classList.toggle('hidden', !isReg);
   $('#pwHint').classList.toggle('hidden', !isReg);
+  $('#firstRunBanner')?.classList.toggle('hidden', !(state.noUsersYet && isReg));
   $('#authHeading').textContent = isReg ? 'Create your account' : 'Welcome back';
   $('#authSub').textContent = isReg ? 'Start chatting, coding, and orchestrating AI agents in seconds.' : 'Sign in to access your AI models, chats, and coding workspace.';
   $('#authSubmit').textContent = isReg ? 'Create account' : 'Sign in';
   const pw = $('#authPassword');
   pw.autocomplete = isReg ? 'new-password' : 'current-password';
   pw.placeholder = isReg ? 'At least 10 characters' : 'Enter your password';
+  updatePwCounter();
   $('#authError').classList.add('hidden');
 }
 $('#tabLogin').onclick = () => setAuthMode('login');
 $('#tabRegister').onclick = () => setAuthMode('register');
+$('#authPassword').addEventListener('input', updatePwCounter);
 
 $('#togglePwBtn').onclick = () => {
   const pw = $('#authPassword');
@@ -433,18 +495,21 @@ $('#authForm').addEventListener('submit', async (e) => {
     errBox.classList.remove('hidden');
     return;
   }
+  const isLogin = state.authMode === 'login';
   const btn = $('#authSubmit');
   btn.disabled = true;
-  btn.textContent = state.authMode === 'login' ? 'Signing in…' : 'Creating account…';
+  btn.textContent = isLogin ? 'Signing in…' : 'Creating account…';
   try {
-    const path = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
-    const data = await api(path, { method: 'POST', body: state.authMode === 'login' ? { email, password } : { email, password, name } });
+    const path = isLogin ? '/api/auth/login' : '/api/auth/register';
+    const data = await api(path, { method: 'POST', body: isLogin ? { email, password } : { email, password, name } });
     state.user = data.user;
-    if (data.token) state.authToken = data.token;
-    if (data.csrf) state.csrfToken = data.csrf;
+    state.noUsersYet = false;
+    saveSessionTokens(data.token || '', data.csrf || '');
     $('#authPassword').value = '';
+    updatePwCounter();
+    $('#firstRunBanner')?.classList.add('hidden');
     enterApp();
-    toast(state.authMode === 'login' ? 'Welcome back' : 'Account created — welcome!', 'ok');
+    toast(isLogin ? 'Welcome back' : 'Account created — welcome!', 'ok');
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
@@ -457,8 +522,7 @@ $('#authForm').addEventListener('submit', async (e) => {
 $('#logoutBtn').onclick = async () => {
   try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch {}
   state.user = null;
-  state.authToken = '';
-  state.csrfToken = '';
+  saveSessionTokens('', '');
   state.activeConv = null;
   $('#appView').classList.add('hidden');
   $('#authView').classList.remove('hidden');
