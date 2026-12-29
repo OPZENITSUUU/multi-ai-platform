@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.multiai.platform.data.ApiClient
+import com.multiai.platform.data.normalizeServerBaseUrl
 import com.multiai.platform.data.SessionStore
 import com.multiai.platform.data.UserDto
 import com.multiai.platform.ui.components.AppTextField
@@ -249,7 +250,8 @@ private fun PrefRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
 @Composable
 fun SettingsScreen(
     api: ApiClient, store: SessionStore, themeLabel: String, onThemeChange: (String) -> Unit,
-    onBack: (() -> Unit)? = null, onOpenSecurity: () -> Unit, onOpenUpdates: () -> Unit
+    onBack: (() -> Unit)? = null, onOpenSecurity: () -> Unit, onOpenUpdates: () -> Unit,
+    onServerUrlChanged: () -> Unit = {}
 ) {
     var serverUrl by remember { mutableStateOf(store.baseUrl()) }
     var checking by remember { mutableStateOf(false) }
@@ -280,21 +282,29 @@ fun SettingsScreen(
             item {
                 CardBox {
                     Column {
-                        AppTextField(serverUrl, { serverUrl = it }, "Server URL", placeholder = "https://your-server…", supportingText = "Must start with http:// or https://")
+                        AppTextField(serverUrl, { serverUrl = it; healthText = null }, "Server URL", placeholder = "https://your-server.example", supportingText = "Enter the backend origin only; do not add /api or a page path.")
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = {
-                                val v = serverUrl.trim()
-                                if (!v.startsWith("http://") && !v.startsWith("https://")) { scope.launch { snack.showSnackbar("URL must start with http:// or https://") }; return@Button }
+                                val v = normalizeServerBaseUrl(serverUrl)
+                                if (v == null) { healthText = "Enter a valid backend origin, such as https://server.example (no /api path)."; return@Button }
                                 api.cookieJar.clear()
                                 store.setBaseUrl(v)
-                                scope.launch { snack.showSnackbar("Server saved. Please test connection or sign in.") }
-                            }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) { Text("Save server") }
+                                onServerUrlChanged()
+                                serverUrl = v
+                                healthText = "Server saved. Test the connection before signing in."
+                            }, enabled = !checking, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) { Text("Save server") }
                             Button(onClick = {
+                                val v = normalizeServerBaseUrl(serverUrl)
+                                if (v == null) { healthText = "Enter a valid backend origin, such as https://server.example (no /api path)."; return@Button }
                                 checking = true; healthText = null
                                 scope.launch {
                                     try {
-                                        val h = api.health()
+                                        val h = api.healthAt(v)
+                                        api.cookieJar.clear()
+                                        store.setBaseUrl(v)
+                                        onServerUrlChanged()
+                                        serverUrl = v
                                         healthText = if (h.ok) "✓ Server healthy · v${h.version} · uptime ${h.uptime_s}s" else "Server responded without OK"
                                     } catch (e: Exception) { healthText = "✗ ${e.message}" }
                                     checking = false
@@ -316,7 +326,7 @@ fun SettingsScreen(
                     Column {
                         Text("About", style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(6.dp))
-                        Text("Multi-AI Platform Android v1.2.1 (6)", style = MaterialTheme.typography.bodyMedium)
+                        Text("Multi-AI Platform Android v1.2.2 (7)", style = MaterialTheme.typography.bodyMedium)
                         Text("Native Kotlin + Jetpack Compose app. No WebView — every screen is a real Android screen talking to your server API.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -330,7 +340,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showServerInfo = false },
             title = { Text("Connection help") },
-            text = { Text("The app talks to your Multi-AI server over HTTPS. If you self-host, paste your server’s base URL above (no trailing slash needed). A LAN address like http://192.168.1.10:8080 works on the same Wi-Fi. Cleartext HTTP is allowed for trusted LAN servers only.") },
+            text = { Text("Enter the origin of your deployed Multi-AI backend, not a website page URL, and do not append /api. HTTPS is recommended. For a phone connecting to a server on the same Wi-Fi, use its LAN address (for example http://192.168.1.10:8080), not localhost. Save or test the URL before signing in.") },
             confirmButton = { TextButton(onClick = { showServerInfo = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Got it") } }
         )
     }
@@ -349,7 +359,7 @@ fun UpdateCenterScreen(api: ApiClient, store: SessionStore, onBack: (() -> Unit)
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val currentVersion = "1.2.1"
+    val currentVersion = "1.2.2"
 
     fun load() {
         scope.launch {

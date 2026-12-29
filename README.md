@@ -46,6 +46,8 @@ docker run -p 8080:8080 -v multi-ai-data:/app/data multi-ai-backend
 Backend env (`OPENAI_API_BASE` / `OPENAI_API_KEY`) se built-in Manus LLM provider kaam karta
 hai. Production me `VAULT_KEY` set karo (warna `data/.vault-key` auto-generate hoga).
 
+Android app me sign-in/sign-up se pehle **Server settings** me apne reachable backend ka origin save/test karo (for example `https://your-server.example`, without `/api`). On a phone, `localhost` means the phone itself; for a local server use its LAN IP, such as `http://192.168.1.10:8080` on the same Wi-Fi.
+
 ## Android app build karo
 
 ```bash
@@ -72,7 +74,7 @@ APK outputs:
 
 ## Version
 
-- Android `1.2.1` (versionCode 6) — Android package refresh; includes the latest source commit.
+- Android `1.2.2` (versionCode 7) — server URL setup, auth connection diagnostics, and login/signup fixes.
 - Backend `1.0.0`.
 
 ## Tests

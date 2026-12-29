@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.add
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,7 +26,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-const val DEFAULT_BASE_URL = "https://ais-dev-edle6ukop4bane3riq3dij-854170879342.asia-southeast1.run.app"
+const val DEFAULT_BASE_URL = ""
+private const val LEGACY_DEFAULT_BASE_URL = "https://ais-dev-edle6ukop4bane3riq3dij-854170879342.asia-southeast1.run.app"
+
+fun normalizeServerBaseUrl(value: String): String? {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) return null
+    val candidate = if (trimmed.contains("://")) trimmed else "https://$trimmed"
+    val url = candidate.toHttpUrlOrNull() ?: return null
+    if (url.encodedPath != "/" || url.query != null || url.fragment != null || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    return url.newBuilder().encodedPath("/").build().toString().trimEnd('/')
+}
 
 class ApiException(message: String) : Exception(message)
 
@@ -39,9 +51,18 @@ class SessionStore(context: Context) {
         )
     }.getOrElse { context.getSharedPreferences("multiai_secure_fallback", Context.MODE_PRIVATE) }
 
-    fun baseUrl(): String = prefs.getString("base_url", DEFAULT_BASE_URL)?.trimEnd('/') ?: DEFAULT_BASE_URL
+    fun baseUrl(): String {
+        val saved = prefs.getString("base_url", null)?.trim()?.trimEnd('/')
+        if (saved == LEGACY_DEFAULT_BASE_URL) {
+            prefs.edit().remove("base_url").apply()
+            clearSession()
+            return DEFAULT_BASE_URL
+        }
+        return saved ?: DEFAULT_BASE_URL
+    }
     fun setBaseUrl(url: String) {
-        val normalized = url.trim().trimEnd('/')
+        val normalized = normalizeServerBaseUrl(url)
+            ?: throw IllegalArgumentException("Enter a valid backend origin, such as https://server.example (do not include /api).")
         val previous = baseUrl()
         prefs.edit().putString("base_url", normalized).apply()
         if (previous != normalized) {
@@ -131,6 +152,8 @@ class ApiClient(val store: SessionStore) {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .cookieJar(cookieJar)
         .build()
 
@@ -141,12 +164,20 @@ class ApiClient(val store: SessionStore) {
         explicitNulls = false
     }
 
-    private fun base() = store.baseUrl().trimEnd('/')
+    private fun base(): String {
+        val configured = store.baseUrl()
+        if (configured.isBlank()) throw ApiException("Server URL is not configured. Open Server settings and enter your Multi-AI backend address.")
+        return normalizeServerBaseUrl(configured)
+            ?: throw ApiException("Saved server URL is invalid. Enter the backend origin only, without /api or a page path.")
+    }
 
     private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
         try {
             client.newCall(request).execute().use { resp ->
                 val body = resp.body?.string() ?: ""
+                if (resp.code in 300..399) {
+                    throw ApiException("The configured server redirected this API request. Enter your backend origin in Server settings, not a website or sign-in page URL.")
+                }
                 if (resp.code == 401 && !request.url.encodedPath.contains("/auth/login") && !request.url.encodedPath.contains("/auth/register") && !request.url.encodedPath.contains("/auth/status")) {
                     cookieJar.clear()
                     store.clearSession()
@@ -240,7 +271,23 @@ class ApiClient(val store: SessionStore) {
         cookieJar.clear()
         store.clearSession()
     }
-    suspend fun health(): HealthResponse = json.decodeFromString<HealthResponse>(get("/api/health"))
+    suspend fun healthAt(serverUrl: String): HealthResponse {
+        val normalized = normalizeServerBaseUrl(serverUrl)
+            ?: throw ApiException("Enter a valid backend origin, such as https://server.example, without /api or a page path.")
+        val request = Request.Builder()
+            .url("$normalized/api/health")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        return try {
+            json.decodeFromString<HealthResponse>(execute(request))
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: SerializationException) {
+            throw ApiException("The server responded, but it did not return a valid Multi-AI API health response. Check that this is your backend origin.")
+        }
+    }
+    suspend fun health(): HealthResponse = healthAt(base())
     suspend fun meta(): MetaResponse = json.decodeFromString<MetaResponse>(get("/api/meta"))
     suspend fun settings(): SettingsResponse = json.decodeFromString<SettingsResponse>(get("/api/settings"))
     suspend fun saveSettings(obj: JsonObject) { put("/api/settings", buildJsonObject { put("settings", obj) }) }

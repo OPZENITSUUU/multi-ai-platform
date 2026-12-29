@@ -103,6 +103,7 @@ private fun MultiAIAppRoot(api: ApiClient, store: SessionStore, themeModeName: S
     val nav = rememberNavController()
     var booted by remember { mutableStateOf(false) }
     var loggedIn by remember { mutableStateOf(false) }
+    var serverConfigRevision by remember { mutableStateOf(0) }
     val onboarded = remember { store.onboarded() }
     var showTerminalFor by remember { mutableStateOf<Pair<Int?, String>?>(null) } // projectId, initialCode
 
@@ -185,12 +186,14 @@ private fun MultiAIAppRoot(api: ApiClient, store: SessionStore, themeModeName: S
                             loggedIn = true
                             nav.navigate("home") { popUpTo("login") { inclusive = true } }
                         },
-                        onOpenSettings = { nav.navigate("settings_login") }
+                        onOpenSettings = { nav.navigate("settings_login") },
+                        serverConfigRevision = serverConfigRevision
                     )
                 }
                 composable("settings_login") {
                     SettingsScreen(api, store, themeLabel = themeModeName, onThemeChange = onThemeChange,
-                        onBack = { nav.popBackStack() }, onOpenSecurity = {}, onOpenUpdates = {})
+                        onBack = { nav.popBackStack() }, onOpenSecurity = {}, onOpenUpdates = {},
+                        onServerUrlChanged = { serverConfigRevision++ })
                 }
                 composable("home") {
                     HomeScreen(api,

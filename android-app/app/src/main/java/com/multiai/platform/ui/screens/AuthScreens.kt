@@ -137,7 +137,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 }
 
 @Composable
-fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onOpenSettings: () -> Unit) {
+fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onOpenSettings: () -> Unit, serverConfigRevision: Int = 0) {
     var email by remember { mutableStateOf(store.userEmail()) }
     var password by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -146,19 +146,27 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
     var showPw by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var serverStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val configuredServer = remember(serverConfigRevision) { store.baseUrl() }
 
-    LaunchedEffect(Unit) {
-        runCatching { api.authStatus() }.getOrNull()?.let { status ->
-            if (!status.hasUsers) {
-                firstRun = true
-                isRegister = true
+    LaunchedEffect(configuredServer) {
+        if (configuredServer.isBlank()) {
+            serverStatus = "Server URL is not configured. Open Server settings and enter the address of your Multi-AI backend before signing in or creating an account."
+        } else {
+            serverStatus = null
+            try {
+                val status = api.authStatus()
+                firstRun = !status.hasUsers
+                if (!status.hasUsers) isRegister = true
+            } catch (e: Exception) {
+                serverStatus = e.message ?: "Could not contact the configured server. Check Server settings and test the connection."
             }
         }
     }
 
-    val validForm = email.trim().contains("@") &&
-        if (isRegister) (password.length >= 10 && name.isNotBlank()) else password.isNotEmpty()
+    val validForm = configuredServer.isNotBlank() && email.trim().contains("@") &&
+        (if (isRegister) (password.length >= 10 && name.isNotBlank()) else password.isNotEmpty())
 
     Column(
         modifier = Modifier
@@ -194,6 +202,18 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (serverStatus != null) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (configuredServer.isBlank()) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(serverStatus!!, style = MaterialTheme.typography.bodySmall, color = if (configuredServer.isBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+            }
+        }
         if (firstRun && isRegister) {
             Spacer(Modifier.height(12.dp))
             Box(
@@ -288,10 +308,10 @@ fun LoginScreen(api: ApiClient, store: SessionStore, onLoggedIn: () -> Unit, onO
             }
         }
         Spacer(Modifier.height(4.dp))
-        SecondaryButton("Server settings", onClick = onOpenSettings)
+        SecondaryButton(if (configuredServer.isBlank()) "Configure server" else "Server settings", onClick = onOpenSettings)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Server: ${store.baseUrl().removePrefix("https://").removePrefix("http://")}",
+            "Server: ${if (configuredServer.isBlank()) "not configured" else configuredServer.removePrefix("https://").removePrefix("http://")}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
