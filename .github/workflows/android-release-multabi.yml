@@ -1,0 +1,200 @@
+name: Signed Android Multi-ABI Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag matching android-app versionName (for example v1.1.0)
+        required: true
+        type: string
+        default: v1.1.0
+      source_ref:
+        description: Branch, tag, or commit to build
+        required: true
+        type: string
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and publish signed APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo 'Android sdkmanager was not found on this runner.' >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            'platform-tools' \
+            'platforms;android-35' \
+            'build-tools;34.0.0' \
+            'build-tools;35.0.0'
+
+      - name: Require and decode the existing Android release key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Required repository secret $name is not configured; refusing to publish unsigned APKs." >&2
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/multi-ai-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Validate release tag and source version
+        id: metadata
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' android-app/app/build.gradle.kts | head -n 1)"
+          if [[ -z "$VERSION" ]]; then
+            echo 'Could not read Android versionName.' >&2
+            exit 1
+          fi
+          if [[ "$RELEASE_TAG" != "v$VERSION" ]]; then
+            echo "Release tag $RELEASE_TAG does not match Android version $VERSION." >&2
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APKs
+        working-directory: android-app
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify signing identity, package, and ABI contents
+        shell: bash
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          APK_DIR='android-app/app/build/outputs/apk/release'
+          ASSETS_DIR="$RUNNER_TEMP/multi-ai-release-assets"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          mkdir -p "$ASSETS_DIR"
+
+          EXPECTED_CERT_SHA256='54245d3604256b8a09431eaabc512ee02364a1f427030679dd79bb38921be8f5'
+          declare -A APK_MAP=(
+            [app-arm64-v8a-release.apk]='MultiAI-Platform-arm64-v8a.apk'
+            [app-armeabi-v7a-release.apk]='MultiAI-Platform-armeabi-v7a.apk'
+            [app-universal-release.apk]='MultiAI-Platform-universal.apk'
+          )
+          for source_name in "${!APK_MAP[@]}"; do
+            source_apk="$APK_DIR/$source_name"
+            [[ -f "$source_apk" ]] || { echo "Missing expected APK: $source_apk" >&2; exit 1; }
+            badging="$("$AAPT" dump badging "$source_apk" | head -n 1)"
+            [[ "$badging" == *"name='com.multiai.platform'"* && "$badging" == *"versionName='$VERSION'"* ]] || {
+              echo "Unexpected package/version in $source_name: $badging" >&2
+              exit 1
+            }
+            cert_sha256="$("$APKSIGNER" verify --print-certs "$source_apk" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF; exit}')"
+            if [[ "$cert_sha256" != "$EXPECTED_CERT_SHA256" ]]; then
+              echo "Signing certificate mismatch in $source_name; expected the v1.0.1 release identity." >&2
+              exit 1
+            fi
+            cp "$source_apk" "$ASSETS_DIR/${APK_MAP[$source_name]}"
+          done
+
+          unzip -Z1 "$ASSETS_DIR/MultiAI-Platform-arm64-v8a.apk" | grep -q '^lib/arm64-v8a/'
+          unzip -Z1 "$ASSETS_DIR/MultiAI-Platform-armeabi-v7a.apk" | grep -q '^lib/armeabi-v7a/'
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -Z1 "$ASSETS_DIR/MultiAI-Platform-universal.apk" | grep -q "^lib/$abi/" || {
+              echo "Universal APK is missing ABI $abi." >&2
+              exit 1
+            }
+          done
+          (cd "$ASSETS_DIR" && sha256sum ./*.apk > SHA256SUMS.txt)
+          echo "RELEASE_ASSETS_DIR=$ASSETS_DIR" >> "$GITHUB_ENV"
+          ls -lh "$ASSETS_DIR"
+          cat "$ASSETS_DIR/SHA256SUMS.txt"
+
+      - name: Save APK workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-ai-platform-android-${{ steps.metadata.outputs.version }}
+          path: |
+            ${{ runner.temp }}/multi-ai-release-assets/*.apk
+            ${{ runner.temp }}/multi-ai-release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ steps.metadata.outputs.source_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## Multi-AI Platform ${RELEASE_TAG}
+
+          Signed Android release built from commit \`${SOURCE_SHA}\`.
+
+          ### APKs
+          - \`MultiAI-Platform-arm64-v8a.apk\` — ARM64 devices
+          - \`MultiAI-Platform-armeabi-v7a.apk\` — ARMv7 32-bit devices
+          - \`MultiAI-Platform-universal.apk\` — universal APK
+
+          All APKs are signed with the existing v1.0.1 release certificate. See \`SHA256SUMS.txt\` for checksums.
+          EOF
+          gh release create "$RELEASE_TAG" \
+            "$RELEASE_ASSETS_DIR/MultiAI-Platform-arm64-v8a.apk" \
+            "$RELEASE_ASSETS_DIR/MultiAI-Platform-armeabi-v7a.apk" \
+            "$RELEASE_ASSETS_DIR/MultiAI-Platform-universal.apk" \
+            "$RELEASE_ASSETS_DIR/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Multi-AI Platform $RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest
